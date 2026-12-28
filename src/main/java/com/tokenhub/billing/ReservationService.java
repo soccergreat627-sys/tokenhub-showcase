@@ -51,11 +51,8 @@ public class ReservationService {
         if(!lease.active()) throw BizException.serviceUnavailable("LEASE_LOST","gateway lease expired");
         ticket.setRequestId(Ulid.next());
         ticket.setInstanceId(lease.owner());
-        if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
-                instanceof org.springframework.web.context.request.ServletRequestAttributes attrs) {
-            if (cmd.stream()) ticket.setStopRef((String) attrs.getRequest().getAttribute("tokenhub.stopRef"));
-            ticket.setSlotId((String)attrs.getRequest().getAttribute("tokenhub.slotId"));
-        }
+        if (cmd.stream()) ticket.setStopRef(cmd.stopRef());
+        ticket.setSlotId(cmd.slotId());
         ticket.setUserId(cmd.userId());
         ticket.setApiKeyId(cmd.apiKeyId());
         ticket.setIdempotencyKey(cmd.idempotencyKey());

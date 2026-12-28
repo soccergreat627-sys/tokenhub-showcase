@@ -15,8 +15,6 @@ import org.springframework.web.servlet.HandlerInterceptor;
 @RequiredArgsConstructor
 public class RateLimitInterceptor implements HandlerInterceptor {
 
-    private static final String SLOT = "tokenhub.slot";
-
     private final RateLimiter limiter;
 
     /** 占着的位置：哪把 key、第几号。出门的时候按它还回去。 */
@@ -31,18 +29,15 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             case TOO_MANY_RUNNING -> throw RateLimitedException.tooManyRunning(d.limit());
             case OK -> { }
         }
-        request.setAttribute(SLOT, slot);
-        request.setAttribute("tokenhub.slotId",slot.requestNo());
+        CallAdmission.current(request).key(slot.requestNo(), () -> limiter.leave(slot.keyId(), slot.requestNo()));
         response.setHeader("X-RateLimit-Limit-Requests", String.valueOf(d.limit()));
         response.setHeader("X-RateLimit-Remaining-Requests", String.valueOf(d.remaining()));
         return true;
     }
 
-    /** 不管成功、失败还是抛了异常，都会走到这里，把位置让出来。 */
+    /** 未移交给生成任务的名额由 HTTP 请求收尾。 */
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
-        if (request.getAttribute(SLOT) instanceof Slot slot) {
-            limiter.leave(slot.keyId(), slot.requestNo());
-        }
+        CallAdmission.finishRequest(request);
     }
 }

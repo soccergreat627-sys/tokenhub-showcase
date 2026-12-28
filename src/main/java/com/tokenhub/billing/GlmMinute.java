@@ -20,7 +20,7 @@ import static com.tokenhub.billing.StopAllocation.Sample;
  * supplier key and no off-gateway activity. Never infer input/output from a total. */
 @Service
 public class GlmMinute {
-    private static final String MODEL="glm-4-flashx-250414";
+    private static final String MODEL = GlmMetering.FLASH_X;
     private final JdbcTemplate db;
     private final Set<Long> providers;
 

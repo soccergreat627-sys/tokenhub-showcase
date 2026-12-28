@@ -65,7 +65,7 @@ public class BailianAudit {
                 ? "0".equals(status.asString()) || "200".equals(status.asString())
                 : status.isIntegralNumber() && status.canConvertToInt() && (status.intValue()==0 || status.intValue()==200);
         if (id==null || !provider.isIntegralNumber() || !provider.canConvertToLong() || provider.longValue()<=0
-                || !model.startsWith("qwen") || model.length()>128 || !validStatus) throw invalid();
+                || !BailianMetering.isQwen(model) || model.length()>128 || !validStatus) throw invalid();
         var usage=node.path("usage");
         int input=count(usage.path("input_tokens")), output=count(usage.path("output_tokens"));
         if (input==0 || output==0 || (long)input+output!=count(usage.path("total_tokens"))) throw invalid();

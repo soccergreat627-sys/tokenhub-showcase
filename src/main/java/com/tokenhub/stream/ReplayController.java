@@ -70,8 +70,9 @@ public class ReplayController {
             long heartbeat=System.nanoTime();
             while (System.nanoTime()<until) {
                 long observed = hints.version(id);
-                status=store.find(me,sdk,id,false);
-                var pages=store.pages(status,after);
+                var batch = store.follow(me, sdk, status, after, observed);
+                status = batch.status();
+                var pages = batch.pages();
                 for (var page:pages) {
                     if (page.first()>after+1) throw new IOException("unavailable answer page");
                     for(int n=after+1;n<=page.last();n++) {
@@ -80,7 +81,12 @@ public class ReplayController {
                     }
                     if (page.tail()) return;
                 }
-                if (pages.size()==64) continue;
+                if (pages.size() == 64) {
+                    // Large responses span several cached batches. Recheck the
+                    // retention deadline if the socket was slow during delivery.
+                    status = store.find(me, sdk, id, false);
+                    continue;
+                }
                 if (status.finished()) {
                     if (!status.complete() && after < store.lastVisible(status))
                         frame(response,after+1,error(mapper,status.reason(),id));

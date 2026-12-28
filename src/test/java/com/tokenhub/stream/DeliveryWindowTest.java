@@ -4,6 +4,23 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class DeliveryWindowTest {
+    @Test void overflowDiscardsTheEntireCaptureButKeepsCountingCommittedOutput() {
+        var window = new DeliveryWindow();
+        window.captureUpTo(3);
+        window.sent("ab");
+        window.sent("c");
+        assertThat(window.captured()).isEqualTo("abc");
+        window.sent("d");
+        window.sent("e");
+        assertThat(window.captured()).isNull();
+        // Four short chunks, including "ab" as one unit. Capture is only for the
+        // optional model tokenizer and must not affect the fallback count.
+        var uncaptured = new DeliveryWindow();
+        for (var part : new String[]{"ab", "c", "d", "e"}) uncaptured.sent(part);
+        assertThat(window.latest()).isEqualTo(uncaptured.latest());
+        assertThat(window.latest().delivered()).isEqualTo(4);
+    }
+
     @Test void allCommittedTextParticipatesWithoutRoundingUpEachFrame() {
         var window = new DeliveryWindow();
         window.sent("");

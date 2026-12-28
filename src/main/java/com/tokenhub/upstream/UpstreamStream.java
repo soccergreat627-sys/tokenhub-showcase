@@ -73,9 +73,9 @@ public class UpstreamStream implements AutoCloseable {
     /** A provider task id remains useful for reconciliation even when no final usage arrives. */
     String responseId() { return responseId; }
 
-    // DashScope audit logs index the HTTP request UUID. The SSE id can have a prefix or be absent.
-    void bailianRequestId(String id) {
-        if (id.matches("(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")) responseId=id;
+    // A validated provider audit ID takes precedence over the SSE response ID.
+    void useAuditId(String id) {
+        if (!id.isBlank() && id.length() <= 128) responseId = id;
     }
 
     UpstreamStream(InputStream in, String provider, long deadline, long idleNanos, ObjectMapper mapper) {

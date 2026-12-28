@@ -22,9 +22,12 @@ public class StopEvidence {
     private final RequestTicketMapper tickets;
     private final SupplierAccounting accounting;
     private final boolean isolated;
+    private final ProviderMetering metering;
 
     public StopEvidence(JdbcTemplate db, RequestTicketMapper tickets, SupplierAccounting accounting,
-                        @Value("${tokenhub.settlement.isolated-bill:false}") boolean isolated) {
+                        @Value("${tokenhub.settlement.isolated-bill:false}") boolean isolated,
+                        ProviderMetering metering) {
+        this.metering = metering;
         this.db=db;
         this.tickets=tickets;
         this.accounting=accounting;
@@ -94,7 +97,7 @@ public class StopEvidence {
     @Transactional
     public Result isolated(Isolated bill,long operator) {
         if (!isolated) throw BizException.forbidden("ISOLATED_ONLY","普通渠道禁止按分钟账单扣款");
-        if (!"glm-4-flashx-250414".equals(bill.model()) || !bill.settled() || bill.calls()!=1
+        if (!metering.forModel(bill.model()).allowsMinuteTotal() || !bill.settled() || bill.calls()!=1
                 || bill.totalTokens()<=0 || bill.minuteEpoch()%60!=0) throw rejected();
         var m=lock(bill.attemptId(),bill.providerResponseId(),bill.model(),"TOTAL");
         BigDecimal paid=new BigDecimal(bill.amount());

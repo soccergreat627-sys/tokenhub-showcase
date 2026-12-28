@@ -30,6 +30,7 @@ public class ReplayStore {
     private final TransactionTemplate transactions;
     private final ObjectMapper json;
     private final ReplayHints hints;
+    private final ReplayReadCache hot = new ReplayReadCache();
     private final SecureRandom random = new SecureRandom();
     private final SecretKeySpec key;
 
@@ -137,21 +138,46 @@ public class ReplayStore {
         return rows.getFirst();
     }
 
-    List<Page> pages(Status status, int after) {
-        // State first, then pages. If the state just changed a reader polls again. A DONE frame
-        // prepared before settlement is never visible until the wallet transaction commits.
+    record Read(Status status, List<Page> pages) {}
+
+    /** Called only after a fresh find() has authorized this connection, including
+     * the SDK key and 24-hour retention check. A hint changes the cache key, even
+     * if the prior lookup is still running. Only immutable successes ignore hints. */
+    Read follow(Principal me, boolean sdk, Status authorized, int after, long observed)
+            throws InterruptedException {
+        String rid = authorized.rid();
+        var cacheKey = new ReplayReadCache.Key(rid, after, authorized.complete() ? 0 : observed);
+        var batch = hot.get(cacheKey, () -> {
+            // State first, then pages. Never publish a prepared DONE frame before settlement.
+            Status current = authorized.finished() ? authorized : find(me, sdk, rid, false);
+            return new ReplayReadCache.Snapshot(current, encrypted(current, after));
+        });
+        return new Read(batch.status(), decode(rid, batch.blocks()));
+    }
+
+    private List<ReplayReadCache.Block> encrypted(Status status, int after) {
+        // Seek to the one page that may straddle the cursor using the existing
+        // (request_id,first_seq) primary key. Avoid rescanning long prefixes.
         String sql = """
                 select first_seq,last_seq,terminal,payload from stream_pages
-                where request_id=? and last_seq>?
+                where request_id=? and first_seq>=coalesce(
+                    (select max(s.first_seq) from stream_pages s where s.request_id=? and s.first_seq<=?),1)
+                  and last_seq>?
                 """ + (status.complete() ? "" : " and terminal=0") + " order by first_seq limit 64";
-        return db.query(sql,(rs,i) -> {
-            int first=rs.getInt(1), last=rs.getInt(2);
-            boolean tail=rs.getBoolean(3);
-            byte[] bytes=crypt(false,status.rid(),first,last,tail,rs.getBytes(4));
-            List<String> data=List.of(json.readValue(bytes,String[].class));
-            if (data.size()!=last-first+1) throw new IllegalStateException("invalid stored page");
-            return new Page(first,last,tail,data);
-        },status.rid(),after);
+        return db.query(sql, (rs, i) -> new ReplayReadCache.Block(
+                rs.getInt(1), rs.getInt(2), rs.getBoolean(3), rs.getBytes(4)),
+                status.rid(), status.rid(), after + 1, after);
+    }
+
+    private List<Page> decode(String rid, List<ReplayReadCache.Block> blocks) {
+        return blocks.stream().map(block -> {
+            int first = block.first(), last = block.last();
+            boolean tail = block.terminal();
+            byte[] bytes = crypt(false, rid, first, last, tail, block.ciphertext());
+            List<String> data = List.of(json.readValue(bytes, String[].class));
+            if (data.size() != last - first + 1) throw new IllegalStateException("invalid stored page");
+            return new Page(first, last, tail, data);
+        }).toList();
     }
 
     /** Recovery only. Check continuity and the authenticated tail under the ticket lock.
@@ -160,7 +186,8 @@ public class ReplayStore {
         Status sealed = new Status(rid, "SUCCEEDED", null);
         int after = 0;
         while (after < MAX_EVENTS) {
-            List<Page> batch = pages(sealed, after);
+            // Billing must always verify durable evidence, even on a hot read.
+            List<Page> batch = decode(rid, encrypted(sealed, after));
             if (batch.isEmpty()) return false;
             for (Page page : batch) {
                 if (page.first() != after + 1 || page.last() < page.first()) return false;
@@ -182,6 +209,7 @@ public class ReplayStore {
     // A bounded job leaves the accounting rows in place. Access expires even when cleanup is late.
     @Scheduled(fixedDelay = 60000, initialDelay = 30000)
     public void expire() {
+        hot.prune();
         db.update("""
             delete from stream_pages where request_id in
               (select request_id from requests where replay_enabled=1 and finished_at<=now(3)-interval 24 hour)

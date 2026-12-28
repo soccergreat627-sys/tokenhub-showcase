@@ -11,10 +11,9 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.concurrent.Semaphore;
 
-/** Per-process bound for synchronous paid calls only. No waiting room or cross-node coordination. */
+/** Per-process bound for paid generation, independent of how long a subscriber stays connected. */
 @Component
 public final class NodeCapacityInterceptor implements HandlerInterceptor {
-    private static final String HELD = NodeCapacityInterceptor.class.getName() + ".held";
     private final Semaphore permits;
     private final Counter rejected;
 
@@ -33,16 +32,13 @@ public final class NodeCapacityInterceptor implements HandlerInterceptor {
             rejected.increment();
             throw RateLimitedException.nodeBusy();
         }
-        request.setAttribute(HELD, Boolean.TRUE);
+        CallAdmission.current(request).node(permits::release);
         return true;
     }
 
     // Spring unwinds preceding interceptors even if a later preHandle (e.g. Redis) throws.
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
-        if (Boolean.TRUE.equals(request.getAttribute(HELD))) {
-            request.removeAttribute(HELD);
-            permits.release();
-        }
+        CallAdmission.finishRequest(request);
     }
 }

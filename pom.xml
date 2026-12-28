@@ -12,7 +12,7 @@
     <artifactId>tokenhub</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>tokenhub</name>
-    <description>Internal LLM gateway with reliable usage billing</description>
+    <description>Multi-provider LLM API gateway with reliable usage billing</description>
     <properties>
         <!-- Compile for Java 21; run on JDK 25 -->
         <java.version>21</java.version>
@@ -145,6 +145,30 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+            <!-- Explicit spotless:apply / spotless:check. No formatting during package. -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>2.44.3</version>
+                <configuration>
+                    <lineEndings>UNIX</lineEndings>
+                    <java>
+                        <includes>
+                            <include>src/main/java/com/tokenhub/billing/*Metering*.java</include>
+                            <include>src/main/java/com/tokenhub/billing/StopSettlementRepository.java</include>
+                            <include>src/main/java/com/tokenhub/config/DeliveryNodeFilter.java</include>
+                            <include>src/main/java/com/tokenhub/interceptor/CallAdmission.java</include>
+                            <include>src/main/java/com/tokenhub/stream/ReplayReadCache.java</include>
+                            <include>src/main/java/com/tokenhub/stream/StreamRelay.java</include>
+                            <include>src/main/java/com/tokenhub/billing/StopSettlements.java</include>
+                        </includes>
+                        <googleJavaFormat>
+                            <version>1.31.0</version>
+                            <style>AOSP</style>
+                        </googleJavaFormat>
+                    </java>
+                </configuration>
             </plugin>
         </plugins>
     </build>

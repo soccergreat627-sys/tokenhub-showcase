@@ -1,11 +1,15 @@
 package com.tokenhub.upstream;
 
+import com.tokenhub.billing.BailianMetering;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.ByteArrayInputStream;
+import java.net.http.HttpHeaders;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,8 +27,13 @@ class ProviderEvidenceTest {
     @Test void bailianUsesTheAuditHeaderAndRejectsInvalidValues() {
         String header="754a77c1-a2ac-4478-97db-dfca8df76788";
         try (var stream=start("chatcmpl-"+header)) {
-            stream.bailianRequestId(header);
-            stream.bailianRequestId(header+"-truncated");
+            var policy = new BailianMetering("");
+            var good = HttpHeaders.of(Map.of("X-Request-Id", List.of(header)), (k, v) -> true);
+            var bad = HttpHeaders.of(Map.of("x-request-id", List.of(header + "-truncated")), (k, v) -> true);
+            var ambiguous = HttpHeaders.of(Map.of("x-request-id", List.of(header, header)), (k, v) -> true);
+            policy.auditRequestId(good).ifPresent(stream::useAuditId);
+            assertThat(policy.auditRequestId(bad)).isEmpty();
+            assertThat(policy.auditRequestId(ambiguous)).isEmpty();
             stream.interruptRead();
             assertThat(stream.responseId()).isEqualTo(header);
             assertThat(stream.reported()).isNull();

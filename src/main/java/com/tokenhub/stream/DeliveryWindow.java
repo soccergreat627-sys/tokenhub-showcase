@@ -1,7 +1,6 @@
 package com.tokenhub.stream;
 
 import com.tokenhub.billing.TokenEstimator;
-import com.tokenhub.billing.GlmTokenizer;
 
 /** Only after a successful page commit, count the entire retrievable answer once.
  * Writers are serialized by MemberStream; the producer also reads for checkpoints. */
@@ -12,16 +11,24 @@ final class DeliveryWindow {
     private volatile Count latest = new Count(0, 0);
 
     // Count BPE over the complete UTF-8 text, not chunk-by-chunk. Never persist a second copy.
-    private StringBuilder glm;
+    private StringBuilder captured;
+    private int captureLimit;
 
-    void captureGlm() { glm = new StringBuilder(); }
-    String captured() { return glm == null ? null : glm.toString(); }
+    void captureUpTo(int limit) {
+        if (limit <= 0) return;
+        captureLimit = limit;
+        captured = new StringBuilder();
+    }
+
+    String captured() {
+        return captured == null ? null : captured.toString();
+    }
 
     void sent(String text) {
         if (text.isEmpty()) return;
-        if (glm != null) {
-            if (text.length() > GlmTokenizer.MAX_CHARS - glm.length()) glm = null;
-            else glm.append(text);
+        if (captured != null) {
+            if (text.length() > captureLimit - captured.length()) captured = null;
+            else captured.append(text);
         }
         int delivered = latest.delivered() + TokenEstimator.piece(text);
         output.add(text);

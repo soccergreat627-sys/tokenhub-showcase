@@ -216,8 +216,17 @@ public class UsageHistory {
               ,cast(w.balance as char) balance,cast(w.reserved as char) reserved,
                cast(w.balance-w.reserved as char) available,
                cast(p.input_per_million as char) inputPrice,cast(p.output_per_million as char) outputPrice,
-               r.max_output_tokens outputLimit
+               r.max_output_tokens outputLimit, trace.attempt_id attemptId, trace.attempt_no attemptNo,
+               date_format(trace.started_at,'%Y-%m-%dT%H:%i:%s.%fZ') attemptStarted,
+               date_format(r.created_at,'%Y-%m-%dT%H:%i:%s.%fZ') reservedAt,
+               date_format(r.stop_at,'%Y-%m-%dT%H:%i:%s.%fZ') stoppedAt,
+               date_format(r.finished_at,'%Y-%m-%dT%H:%i:%s.%fZ') closedAt,
+               case when r.state='FAILED' and l.id is null then cast(r.hold_amount as char)
+                    when r.state='SUCCEEDED' and l.id is not null then cast(r.hold_amount+l.amount as char)
+               end releasedAmount
             """+FROM+"""
+              left join upstream_attempts trace on trace.id=(select x.id from upstream_attempts x
+                where x.request_id=r.request_id order by x.attempt_no desc limit 1)
               join user_wallets w on w.user_id=r.user_id
               left join model_pricing p on p.id=r.pricing_id and p.model_id=r.model_id
              where r.request_id=:rid and r.user_id=:owner

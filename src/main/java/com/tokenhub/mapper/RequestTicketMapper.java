@@ -60,6 +60,14 @@ public interface RequestTicketMapper extends BaseMapper<RequestTicket> {
     @Select("select count(*) from requests where request_id=#{requestId} and state in ('RESERVED','IN_FLIGHT') and state_reason in ('STOPPING','CLIENT_STOP')")
     boolean stopRequested(String requestId);
 
+    /** A failed COMMIT may still have sealed the replay. Never undo a finalizing order. */
+    @Select("""
+            select count(*) from requests
+             where request_id = #{requestId} and state = 'IN_FLIGHT'
+               and coalesce(state_reason, '') <> 'FINALIZING'
+            """)
+    boolean canReleaseAfterStorageFailure(@Param("requestId") String requestId);
+
     // ---------- 恢复任务用的 ----------
 
     /** 数据库现在几点。单子的创建时间是数据库写的，要比，就得问同一只钟。 */

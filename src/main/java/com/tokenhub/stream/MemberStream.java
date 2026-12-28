@@ -34,6 +34,15 @@ final class MemberStream {
     private volatile boolean detached;
     private static final String EOF = "";
 
+    // Preserve first-token latency and the early stop window. Once a stream is
+    // long-lived, permit larger encrypted commits instead of writing every 65 ms.
+    static final int LONG_STREAM_START = 65;
+    static int flushMillis(int next) { return next < LONG_STREAM_START ? 65 : 125; }
+    static boolean fullPage(int next, int events, int chars) {
+        int limit = next < LONG_STREAM_START ? 32 : 64;
+        return events >= limit || chars >= limit * 1024;
+    }
+
     MemberStream(ReplayStore store, String requestId, boolean showUsage, DeliveryWindow delivery) {
         this.delivery=delivery;
         this.store=store;
@@ -42,9 +51,9 @@ final class MemberStream {
     }
 
     void display(HttpServletResponse response) throws InterruptedException, IOException {
-        ReplayController.headers(response,rid);
-        int seq=0;
+        int seq = 0;
         try {
+            ReplayController.headers(response, rid);
             for (;;) {
                 String part=queue.take();
                 if (part.isEmpty()) return;
@@ -115,11 +124,11 @@ final class MemberStream {
             batchChars+=data.length();
             // Initial metadata is read ahead by the provider adapter. Commit it with the
             // first text immediately. Bound later batches by time, number and size.
-            if ((next==1 && !piece.text().isEmpty()) || batch.size()>=32 || batchChars>=32768) {
+            if ((next == 1 && !piece.text().isEmpty()) || fullPage(next, batch.size(), batchChars)) {
                 flushPage();
             } else if (batch.size()==1) {
                 int expected=++epoch;
-                CompletableFuture.delayedExecutor(65, TimeUnit.MILLISECONDS, Thread::startVirtualThread)
+                CompletableFuture.delayedExecutor(flushMillis(next), TimeUnit.MILLISECONDS, Thread::startVirtualThread)
                         .execute(() -> timer(expected));
             }
         }

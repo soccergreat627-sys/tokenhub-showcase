@@ -28,7 +28,8 @@ class LocalTimeoutTest {
         when(db.finish(any())).thenReturn(1);
         var recorder = new AttemptRecorder(null, null, db, null, null);
         var secrets = mock(ProviderSecrets.class);
-        var client = new OpenAiCompatibleClient(mapper, 1, secrets, mock(StreamStops.class));
+        var client = new OpenAiCompatibleClient(mapper, 1, secrets, mock(StreamStops.class),
+                new com.tokenhub.billing.ProviderMetering(java.util.List.of()));
         var provider = new UpstreamProvider();
         var upstream = new FakeUpstream();
         try {

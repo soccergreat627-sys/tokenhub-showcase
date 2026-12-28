@@ -1,5 +1,6 @@
 package com.tokenhub.service;
 
+import com.tokenhub.billing.ProviderMetering;
 import com.tokenhub.billing.ReservationService;
 import com.tokenhub.billing.ReserveCommand;
 import com.tokenhub.billing.SettlementService;
@@ -39,6 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 class ReconciliationTest {
+    @Autowired ProviderMetering metering;
 
     private static final BigDecimal HOLD = new BigDecimal("0.01");
     private static final BigDecimal COST = new BigDecimal("0.000137");        // (9×1 + 64×2) / 1e6
@@ -278,10 +280,10 @@ class ReconciliationTest {
               quoted_input=0.1,quoted_output=0.1,started_at=from_unixtime(?),ended_at=from_unixtime(?)
               where request_id=?
             """,start+5,start+9,open);
-        var evidence=new com.tokenhub.billing.StopEvidence(jdbc,tickets,supplier,true);
+        var evidence=new com.tokenhub.billing.StopEvidence(jdbc,tickets,supplier,true,metering);
         var item=new com.tokenhub.billing.StopEvidence.Isolated(attemptId(open),"single",
                 "glm-4-flashx-250414",start,1,73,"0.0000073",true);
-        var disabled=new com.tokenhub.billing.StopEvidence(jdbc,tickets,supplier,false);
+        var disabled=new com.tokenhub.billing.StopEvidence(jdbc,tickets,supplier,false,metering);
         org.assertj.core.api.Assertions.assertThatThrownBy(()->disabled.isolated(item,userId))
                 .isInstanceOf(com.tokenhub.common.BizException.class);
         jdbc.update("update upstream_attempts set started_at=from_unixtime(?),ended_at=from_unixtime(?) where request_id=?",
@@ -407,6 +409,12 @@ class ReconciliationTest {
         String path="/api/me/requests/"+paid;
         mvc.perform(get(path).header("Authorization","Bearer "+ login(member)))
                 .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().exists("X-Gateway-Node"))
+                .andExpect(jsonPath("$.attemptId").value(attemptId(paid)))
+                .andExpect(jsonPath("$.attemptNo").value(1))
+                .andExpect(jsonPath("$.releasedAmount").value("0.009863000000"))
+                .andExpect(jsonPath("$.providerResponseId").doesNotExist())
+                .andExpect(jsonPath("$.reservedAt").exists())
                 .andExpect(jsonPath("$.charged").value("0.000137000000"))
                 .andExpect(jsonPath("$.available").value("0.989863000000"))
                 .andExpect(jsonPath("$.reserved").value("0.010000000000"))

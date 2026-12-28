@@ -10,6 +10,7 @@ import com.tokenhub.common.Principal;
 import com.tokenhub.entity.LlmModel;
 import com.tokenhub.entity.ModelPricing;
 import com.tokenhub.entity.RequestTicket;
+import com.tokenhub.interceptor.CallAdmission;
 import com.tokenhub.service.ModelCatalogService;
 import com.tokenhub.stream.StreamRelay;
 import com.tokenhub.upstream.UpstreamCaller;
@@ -97,7 +98,6 @@ public class ChatController {
         if (ref != null) {
             if (!stream || !ref.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))
                 bad("X-Stream-Ref requires a lowercase UUID on a stream");
-            http.setAttribute("tokenhub.stopRef", ref);
         }
         boolean showUsage = body.path("stream_options").path("include_usage").asBoolean(false);   // 成员自己要不要看用量
         body.remove(List.of("stream", "stream_options", "max_completion_tokens"));   // 这几项由我们说了算：流式的时候再把前两项写回去，上限已经换成上面的 max_tokens 了
@@ -106,7 +106,7 @@ public class ChatController {
 
         RequestTicket ticket = reservationService.reserve(new ReserveCommand( // 5. 事务 1：预留，不够 402，重复 409
                 me.userId(), me.keyId(), idempotencyKey, hold,
-                quote.modelId(), pricing.getId(), inputBytes, maxOut, stream));
+                quote.modelId(), pricing.getId(), inputBytes, maxOut, stream, ref, CallAdmission.slotId(http)));
         String rid = ticket.getRequestId();
         http.setAttribute(REQUEST_ID_ATTR, rid);
 
@@ -114,7 +114,7 @@ public class ChatController {
             if (stream) {
                 body.put("stream", true);
                 body.putObject("stream_options").put("include_usage", true);       // 不管他要不要，我们都要：算账靠它
-                streamRelay.relay(ticket, pricing, body, showUsage, response);     // 6-12. 边收边发，结账也在里面
+                streamRelay.relay(ticket, pricing, body, showUsage, response, CallAdmission.transfer(http));
                 return null;                                                       //    响应已经写完了
             }
 

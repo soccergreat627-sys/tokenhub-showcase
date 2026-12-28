@@ -39,7 +39,8 @@ class StreamFaultRaceTest {
     private final com.tokenhub.billing.StopSettlements deferred = mock(com.tokenhub.billing.StopSettlements.class);
     private final StreamRelay relay = new StreamRelay(stops, mock(UpstreamCaller.class), recorder,
             mock(ProviderCooldown.class), requests, mock(CostCalculator.class), settlement, json, lease,
-            mock(ReplayStore.class), mock(ReplayHints.class), 2000, deferred);
+            mock(ReplayStore.class), mock(ReplayHints.class), 2000, deferred,
+            new com.tokenhub.billing.ProviderMetering(java.util.List.of()));
     private Object progress;
 
     @BeforeEach

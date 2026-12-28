@@ -1,5 +1,6 @@
 package com.tokenhub.upstream;
 
+import com.tokenhub.billing.ProviderMetering;
 import com.tokenhub.entity.UpstreamProvider;
 import com.tokenhub.upstream.UpstreamException.Kind;
 import org.springframework.beans.factory.annotation.Value;
@@ -45,11 +46,15 @@ public class OpenAiCompatibleClient {
     /** 用 HTTP/1.1，一个请求占一条连接。HTTP/2 是大家挤一条：它一断全断，而且 DeepSeek 最多让同时跑 128 个，再多就报错。 */
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(CONNECT_TIMEOUT).build();
     private final ObjectMapper mapper;
+    private final ProviderMetering metering;
     private final com.tokenhub.stream.StreamStops stops;
     private final com.tokenhub.service.ProviderSecrets secrets;
     private final long idleNanos;                                         // 流式：多久没动静就掐断
 
-    public OpenAiCompatibleClient(ObjectMapper mapper, @Value("${tokenhub.stream.idle-seconds}") long idleSeconds, com.tokenhub.service.ProviderSecrets secrets, com.tokenhub.stream.StreamStops stops) {
+    public OpenAiCompatibleClient(ObjectMapper mapper, @Value("${tokenhub.stream.idle-seconds}") long idleSeconds,
+                                  com.tokenhub.service.ProviderSecrets secrets, com.tokenhub.stream.StreamStops stops,
+                                  ProviderMetering metering) {
+        this.metering = metering;
         this.stops = stops;
         this.secrets=secrets;
         this.mapper = mapper;
@@ -68,8 +73,8 @@ public class OpenAiCompatibleClient {
         UpstreamStream stream = new UpstreamStream(response.body(), provider.getName(), deadline, idleNanos, mapper,
                 GlmStreamRisk.applies(provider.getBaseUrl()));
         try {
-            if (body.path("model").asString("").startsWith("qwen"))
-                response.headers().firstValue("x-request-id").ifPresent(stream::bailianRequestId);
+            metering.forModel(body.path("model").asString(""))
+                    .auditRequestId(response.headers()).ifPresent(stream::useAuditId);
             stops.attach(requestId, stream::interruptRead);
             stream.waitForFirstWord();
             return stream;
