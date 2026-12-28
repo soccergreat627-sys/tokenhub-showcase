@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="103" height="22" viewBox="0 0 103 22" role="img" aria-labelledby="title">
+  <title id="title">Spring Boot 4</title>
+  <path fill="#213850" d="M0 0h80v22H0z"/>
+  <path fill="#167569" d="M80 0h23v22H80z"/>
+  <g fill="#fff" font-family="Verdana, Arial, sans-serif" font-size="11.5" text-anchor="middle">
+    <text x="40" y="15">Spring Boot</text>
+    <text x="91.5" y="15" font-weight="600">4</text>
+  </g>
+</svg>

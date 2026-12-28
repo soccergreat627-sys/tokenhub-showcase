@@ -91,3 +91,10 @@ TokenHub 是面向开发者的多厂商 API 中转站，采用模块化单体设
 - [密钥管理](../src/main/resources/static/console/keys.js) 调用 [用户接口](../src/main/java/com/tokenhub/controller/MeController.java)。签发时在 [密钥服务](../src/main/java/com/tokenhub/service/ApiKeyService.java) 内锁定用户记录，串行核对有效密钥数量。
 - [调用台](../src/main/resources/static/console/studio.js) 每次发送生成新的请求防重标识。[请求追踪](../src/main/resources/static/console/trace.js) 展示当前订单的路由、状态和结算结果。[流读取器](../src/main/resources/static/console/streams.js) 断线后按游标读取，不重发原始消息。
 - [API 指南](../src/main/resources/static/console/guide.js) 依据当前网关地址生成示例。[渠道页](../src/main/resources/static/console/catalog.js) 按环境区分本地体验和真实接入。
+
+## 对账统计与明细
+
+- [对账接口](../src/main/java/com/tokenhub/controller/AdminReconciliationController.java) 的 `GET /api/admin/reconciliation` 返回同一可重复读事务中的 `totals` 和 `checks`。传入 `userId` 时，二者都按相同用户核对。
+- [汇总 SQL](../src/main/java/com/tokenhub/mapper/ReconciliationMapper.java) 分别统计钱包、订单、流水和上游尝试数。一张订单可有多次尝试，充值或赠送额度也会产生流水。每项规则最多展示 100 行。平台成本提醒按渠道、状态、原因聚合，缺失任一成本凭证时标记待核实。
+- [请求记录](../src/main/java/com/tokenhub/service/UsageHistory.java) 的 `GET /api/admin/usage` 使用 `scope=all|normal|archive`。核对页与请求记录使用相同的归档条件。管理员默认看到全部，个人调用默认日常。毛利只统计最近 24 小时已结束的日常订单，展示最新 50 笔。
+- 报表是核对时点的快照。数据持续写入时，稍后打开的订单页可能包含新单。可点击「重新核对」读取新快照。演示库、历史开发库和独立压测库分别记账。
