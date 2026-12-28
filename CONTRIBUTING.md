@@ -11,3 +11,9 @@
 - 提交前运行 `python scripts/verify.py`。改动消息、回放或停流逻辑时，再运行双节点检查。无需付费供应商密钥。
 
 性能报告请说明机器环境、模拟或真实上游、并发客户端数、样本数、运行时长、错误、首段和完成延迟，并附可复核的脱敏数据。
+
+## 格式与前端回归
+
+使用项目根目录的 `.editorconfig`。JDK 25 下运行 `./mvnw spotless:check`，需要自动整理时运行 `./mvnw spotless:apply`。首批覆盖计量策略、停止结算、准入移交、节点标识、回放缓存和流式转发。普通构建不修改文件。Windows 使用 `mvnw.cmd`。
+
+使用 Node.js 22 或更高版本运行 `node --test scripts/console-stream.test.cjs`。无需 npm 安装依赖，也无需连接真实上游。

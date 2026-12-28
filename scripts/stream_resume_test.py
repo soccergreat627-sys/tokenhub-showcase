@@ -295,6 +295,8 @@ def run(member, admin, key, require_kafka=False, readers32=False):
             assert not query(PEER, REQUESTS + rid + '/stop', member, {})['accepted']
         assert row == receipt(member, rid), ('replay changed receipt', rid)
         charge = check_bill(row, source, reason, words)
+        assert row['attemptNo'] == 1 and row['attemptId'] and row['reservedAt'] and row['attemptStarted'], rid
+        assert Decimal(row['releasedAmount']) + charge == Decimal(row['holdAmount']), rid
         assert rid not in expected
         expected[rid] = (model, words, source, charge)
         assert balance() == Decimal(row['balance']), rid
@@ -319,7 +321,7 @@ def run(member, admin, key, require_kafka=False, readers32=False):
         assert call['stream'] and call['ending'] == ending and call['model'] == MODELS[model], rid
         assert call['promptTokens'] == 1 and call['completionTokens'] == words, rid
         attempt, = query(PEER, '/api/admin/requests/' + rid, admin)['attemptList']
-        assert attempt['attemptId'] == call['attemptId'], rid
+        assert attempt['attemptId'] == call['attemptId'] == receipt(member, rid)['attemptId'], rid
         if source == 'REPORTED':
             assert attempt['state'] == 'COMPLETED' and Decimal(attempt['cost']) * MILLION == Decimal('.5') + words
         else:
