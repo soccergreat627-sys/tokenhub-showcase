@@ -1,0 +1,39 @@
+{
+  "source": "智谱开放平台费用明细，按明细。比对本次密钥标识、模型与时间后仅记录测试分钟汇总。",
+  "model": "glm-4-flashx-250414",
+  "minutes": {
+    "A": {
+      "start": "2026-12-28T17:40:00+08:00",
+      "end": "2026-12-28T17:41:00+08:00",
+      "calls": 1,
+      "tokens": 149,
+      "cny_per_thousand": "0.0001",
+      "amount_cny": "0.0000149",
+      "paid_cny": "0.0000149",
+      "due_cny": "0",
+      "settled": true
+    },
+    "B": {
+      "start": "2026-12-28T17:41:00+08:00",
+      "end": "2026-12-28T17:42:00+08:00",
+      "calls": 1,
+      "tokens": 45,
+      "cny_per_thousand": "0.0001",
+      "amount_cny": "0.0000045",
+      "paid_cny": "0.0000045",
+      "due_cny": "0",
+      "settled": true
+    },
+    "C": {
+      "start": "2026-12-28T17:42:00+08:00",
+      "end": "2026-12-28T17:43:00+08:00",
+      "calls": 33,
+      "tokens": 1485,
+      "cny_per_thousand": "0.0001",
+      "amount_cny": "0.0001485",
+      "paid_cny": "0.0001485",
+      "due_cny": "0",
+      "settled": true
+    }
+  }
+}

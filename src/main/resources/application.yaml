@@ -1,0 +1,92 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  lifecycle.timeout-per-shutdown-phase: 65s
+  application:
+    name: tokenhub
+  # We take JSON only. Spring would read these two by itself before the key check, for anybody:
+  mvc.formcontent.filter.enabled: false # a PUT / PATCH / DELETE form, whole, into memory
+  servlet.multipart.enabled: false # an upload, onto the disk
+  # Local secrets (DB_PASSWORD, ...) live in deploy/.env, the same file docker compose reads. It is git-ignored.
+  config:
+    import: optional:file:deploy/.env[.properties]
+  threads:
+    virtual:
+      enabled: true # Tomcat handles each request on a virtual thread
+  datasource:
+    # All timestamps are written with the database's NOW(3) and compared inside the database, in UTC.
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:tokenhub}?characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    username: ${DB_USER:tokenhub}
+    password: ${DB_PASSWORD}
+    hikari:
+      # Per node. Account for every gateway and background consumer when sizing MySQL.
+      maximum-pool-size: ${TOKENHUB_DB_POOL:16}
+      minimum-idle: 4
+      data-source-properties:
+        cachePrepStmts: true
+        prepStmtCacheSize: 128
+        prepStmtCacheSqlLimit: 4096
+        useLocalSessionState: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DB:1}
+      # Lettuce waits 60 s by default; a stuck Redis would hang every request for a minute.
+      timeout: 200ms
+      connect-timeout: 200ms
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true # column created_at <-> field createdAt
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto # primary keys come from the database's AUTO_INCREMENT, not from MyBatis-Plus's snowflake generator
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+tokenhub:
+  settlement:
+    # Dedicated supplier keys only. Empty disables shared-minute reconciliation.
+    glm-dedicated-providers: ${TOKENHUB_GLM_DEDICATED_PROVIDERS:}
+    # Optional retail price for verified hits on stopped Bailian audit records.
+    bailian-cache-per-million: ${TOKENHUB_BAILIAN_CACHE_PRICE:}
+  upstream:
+    request-timeout-seconds: 120 # one non-streaming request, all providers together
+  stream:
+    max-seconds: 600 # one streaming request, all providers together
+    idle-seconds: 60 # nothing from the provider for this long: cut it off
+    checkpoint-millis: 2000 # how often the tokens sent so far are written to the request row
+  limits:
+    # Never start a paid call without the per-key rate and concurrency checks by default.
+    require-redis: ${REQUIRE_RATE_REDIS:true}
+    # One address, all endpoints, counted before the key is checked. A whole office may share one address, so keep it generous.
+    ip-per-minute: 600
+    # One API key on /v1/chat/completions: how fast it may ask, and how many requests it may have unfinished.
+    # 60 a minute that each take 20 s means about 20 running at any time.
+    key-per-minute: 60
+    key-running: 20
+  # Bodies larger than this are refused before they are read into memory.
+  max-request-bytes: 1000000
+
+  recovery:
+    # true: this is the only gateway, so whatever was unfinished when it started belongs to one that is gone. With several gateways: false.
+    single-gateway: ${SINGLE_GATEWAY:true}
+  packs:
+    broker: ${KAFKA_BOOTSTRAP:localhost:9092}
+    topic: ${KAFKA_TOPIC:tokenhub.pack.v1}

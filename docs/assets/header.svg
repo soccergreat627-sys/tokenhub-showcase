@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280" role="img" aria-labelledby="t d">
+<title id="t">TokenHub</title><desc id="d">LLM gateway for resumable streams and usage billing. Streams fan into a gateway and leave an ordered trail.</desc>
+<defs>
+<linearGradient id="night" x2="1" y2=".15"><stop stop-color="#081c36"/><stop offset=".56" stop-color="#0c2847"/><stop offset="1" stop-color="#093d50"/></linearGradient>
+<linearGradient id="top" x2="1" y2="1"><stop stop-color="#94f7db"/><stop offset=".45" stop-color="#22d8d4"/><stop offset="1" stop-color="#2582ff"/></linearGradient>
+<linearGradient id="lower" x2="1" y2="1"><stop stop-color="#20a3ff"/><stop offset="1" stop-color="#2947c7"/></linearGradient>
+<pattern id="dots" width="25" height="25" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1.3" fill="#98d1ef" opacity=".14"/></pattern>
+<path id="plate" d="M-104 -5 -8 -55 Q0 -59 8 -55 L104 -5 Q114 1 104 7 L9 57 Q0 61 -9 57 L-104 7 Q-114 1 -104 -5Z"/>
+</defs>
+<rect width="1200" height="280" rx="23" fill="url(#night)"/><rect x="495" width="700" height="276" fill="url(#dots)"/>
+<g font-family="Arial, Helvetica, sans-serif"><g fill="#81efdc" transform="translate(64 55)"><rect width="26" height="4" rx="2"/><rect x="31" width="8" height="4" rx="2"/><text x="56" y="8" font-weight="bold" letter-spacing="3.1" font-size="15">LLM GATEWAY</text></g>
+<text x="58" y="151" fill="#f7fcff" font-size="92" font-weight="bold" letter-spacing="-4">Token<tspan fill="#79ebd6">Hub</tspan></text>
+<text x="65" y="209" font-size="25" fill="#d1e3f6" letter-spacing=".1">Resumable streams. Auditable billing.</text></g>
+<g stroke-width="2" stroke-linecap="round" fill="none"><path stroke="#3f84c5" d="M624 61H724L883 143M594 216H709L868 134M1062 176L1117 205H1193"/><path stroke="#66decb" d="M535 139H773L873 190M1000 104L1106 48H1165"/><path stroke="#82e3d5" stroke-dasharray="5 10" d="M626 100H703L800 150M963 125H1168"/></g>
+<g fill="#81edd7"><circle cx="593" cy="139" r="5"/><circle cx="733" cy="139" r="5"/><circle cx="1105" cy="48" r="5"/><circle cx="1164" cy="48" r="4"/><circle cx="1116" cy="205" r="4"/></g>
+<g fill="#6aaaff"><circle cx="709" cy="216" r="5"/><circle cx="724" cy="61" r="4"/><circle cx="624" cy="61" r="3"/></g>
+<g transform="translate(925 142)"><use href="#plate" y="47" fill="#204eae" stroke="#75a1ff" stroke-width="1.8"/><use href="#plate" y="23" fill="url(#lower)" stroke="#7bdcff" stroke-width="1.8"/><use href="#plate" y="-3" fill="#11678e" stroke="#96e3ff" stroke-width="1.8"/><use href="#plate" y="-30" fill="url(#top)" stroke="#acfcf0" stroke-width="2"/><path d="M-35 -30 0 -48 35 -30 0 -12Z" fill="none" stroke="#f0fffd" stroke-width="6.5" stroke-linejoin="round"/></g>
+<g fill="#70dfd1"><rect x="1063" y="119" width="15" height="12" rx="3"/><rect x="1090" y="119" width="15" height="12" rx="3"/><rect x="1117" y="119" width="15" height="12" rx="3"/></g></svg>

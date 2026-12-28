@@ -1,0 +1,427 @@
+{
+  "started": "2026-12-28T08:55:57.358313+00:00",
+  "local_mock": true,
+  "production": false,
+  "free_at_start_mib": 3327,
+  "threads": 20,
+  "platform": "Windows-10-10.0.19044-SP0",
+  "python": "3.12.7",
+  "jvm": "java version \"25.0.4.1\" 2026-08-18 LTS",
+  "slo": {
+    "c8": {
+      "ttft": 250,
+      "end": 650,
+      "rps": 16
+    },
+    "c16": {
+      "ttft": 450,
+      "end": 800,
+      "rps": 28
+    },
+    "c32": {
+      "ttft": 600,
+      "end": 900,
+      "rps": 48
+    },
+    "hot16": {
+      "ttft": 1000,
+      "end": 1800,
+      "rps": 10
+    },
+    "recovery8": {
+      "ttft": 250,
+      "end": 650,
+      "rps": 16
+    }
+  },
+  "reject_p95_ms": 500,
+  "duration": 60,
+  "runs": [
+    {
+      "label": "warm",
+      "concurrency": 8,
+      "n": 32,
+      "ok": 32,
+      "responses": {
+        "200/ok": 32
+      },
+      "seconds": 1.9784175000004325,
+      "rps": 16.174543543004955,
+      "ttft": {
+        "p50": 210.49540000058187,
+        "p95": 422.0002000001841,
+        "p99": 465.466200001174
+      },
+      "end": {
+        "p50": 444.5390999990195,
+        "p95": 723.9931000003708,
+        "p99": 732.5392000002466
+      }
+    },
+    {
+      "label": "c8",
+      "concurrency": 8,
+      "n": 1232,
+      "ok": 1232,
+      "responses": {
+        "200/ok": 1232
+      },
+      "seconds": 60.3796624000006,
+      "rps": 20.404221405517294,
+      "ttft": {
+        "p50": 156.39229999942472,
+        "p95": 240.75280000033672,
+        "p99": 298.0526999999711
+      },
+      "end": {
+        "p50": 382.4690000001283,
+        "p95": 479.1234999993321,
+        "p99": 537.686700001359
+      },
+      "pool_samples": 255,
+      "peak": {
+        "active": 8.0,
+        "queued": 0.0,
+        "borrowed": 8.0
+      },
+      "min_free_mib": 2158,
+      "lock_delta": {
+        "Innodb_row_lock_time": 3562,
+        "Innodb_row_lock_waits": 163
+      },
+      "acquisitions": 10059.0,
+      "mean_acquire_ms": 0.00786909235510488,
+      "rejected_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    {
+      "label": "c16",
+      "concurrency": 16,
+      "n": 2401,
+      "ok": 2401,
+      "responses": {
+        "200/ok": 2401
+      },
+      "seconds": 60.31308549999994,
+      "rps": 39.8089399687569,
+      "ttft": {
+        "p50": 168.4002000001783,
+        "p95": 255.55220000023837,
+        "p99": 381.18000000031316
+      },
+      "end": {
+        "p50": 389.06219999989844,
+        "p95": 496.64990000019316,
+        "p99": 652.5345999998535
+      },
+      "pool_samples": 261,
+      "peak": {
+        "active": 16.0,
+        "queued": 0.0,
+        "borrowed": 16.0
+      },
+      "min_free_mib": 2452,
+      "lock_delta": {
+        "Innodb_row_lock_time": 18528,
+        "Innodb_row_lock_waits": 568
+      },
+      "acquisitions": 19356.0,
+      "mean_acquire_ms": 0.01688709960735689,
+      "rejected_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    {
+      "label": "c32",
+      "concurrency": 32,
+      "n": 3871,
+      "ok": 3871,
+      "responses": {
+        "200/ok": 3871
+      },
+      "seconds": 60.41444319999937,
+      "rps": 64.07408220556174,
+      "ttft": {
+        "p50": 229.55290000027162,
+        "p95": 381.9664000002376,
+        "p99": 468.72289999919303
+      },
+      "end": {
+        "p50": 480.2736999990884,
+        "p95": 664.9913999990531,
+        "p99": 809.3097000000853
+      },
+      "pool_samples": 264,
+      "peak": {
+        "active": 32.0,
+        "queued": 1.0,
+        "borrowed": 32.0
+      },
+      "min_free_mib": 2825,
+      "lock_delta": {
+        "Innodb_row_lock_time": 133830,
+        "Innodb_row_lock_waits": 2968
+      },
+      "acquisitions": 31022.0,
+      "mean_acquire_ms": 0.0571815098962027,
+      "rejected_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    {
+      "label": "hot16",
+      "concurrency": 16,
+      "n": 1089,
+      "ok": 1089,
+      "responses": {
+        "200/ok": 1089
+      },
+      "seconds": 60.544914099999005,
+      "rps": 17.98664704026755,
+      "ttft": {
+        "p50": 397.71120000114024,
+        "p95": 611.8920999997499,
+        "p99": 764.9505000008503
+      },
+      "end": {
+        "p50": 855.9865000006539,
+        "p95": 1222.0342000000528,
+        "p99": 1383.0839000002015
+      },
+      "pool_samples": 259,
+      "peak": {
+        "active": 16.0,
+        "queued": 0.0,
+        "borrowed": 17.0
+      },
+      "min_free_mib": 2543,
+      "lock_delta": {
+        "Innodb_row_lock_time": 578135,
+        "Innodb_row_lock_waits": 2330
+      },
+      "acquisitions": 8924.0,
+      "mean_acquire_ms": 0.008129560735096363,
+      "rejected_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    {
+      "label": "burst1",
+      "concurrency": 64,
+      "n": 64,
+      "ok": 32,
+      "responses": {
+        "200/ok": 32,
+        "503/gateway_busy": 32
+      },
+      "seconds": 0.7292759000010847,
+      "rps": 43.879140939598315,
+      "ttft": {
+        "p50": 292.1903000005841,
+        "p95": 462.3043999999936,
+        "p99": 464.54369999992196
+      },
+      "end": {
+        "p50": 462.9168000010395,
+        "p95": 716.0902000014175,
+        "p99": 729.0738000010606
+      },
+      "pool_samples": 3,
+      "peak": {
+        "active": 32.0,
+        "queued": 0.0,
+        "borrowed": 14.0
+      },
+      "min_free_mib": 2555,
+      "lock_delta": {
+        "Innodb_row_lock_time": 2801,
+        "Innodb_row_lock_waits": 43
+      },
+      "acquisitions": 305.0,
+      "mean_acquire_ms": 1.601787868852458,
+      "rejected_ms": {
+        "p50": 43.897999999899184,
+        "p95": 54.86139999993611,
+        "p99": 73.95560000077239
+      }
+    },
+    {
+      "label": "burst2",
+      "concurrency": 64,
+      "n": 64,
+      "ok": 32,
+      "responses": {
+        "503/gateway_busy": 32,
+        "200/ok": 32
+      },
+      "seconds": 0.5512001000006421,
+      "rps": 58.055141862207066,
+      "ttft": {
+        "p50": 205.3968000000168,
+        "p95": 321.3668999997026,
+        "p99": 372.2015999992436
+      },
+      "end": {
+        "p50": 470.094500000414,
+        "p95": 540.00459999952,
+        "p99": 550.2429000007396
+      },
+      "pool_samples": 3,
+      "peak": {
+        "active": 32.0,
+        "queued": 0.0,
+        "borrowed": 18.0
+      },
+      "min_free_mib": 2542,
+      "lock_delta": {
+        "Innodb_row_lock_time": 1730,
+        "Innodb_row_lock_waits": 50
+      },
+      "acquisitions": 257.0,
+      "mean_acquire_ms": 0.422873151750973,
+      "rejected_ms": {
+        "p50": 23.520800001278985,
+        "p95": 35.0125000004482,
+        "p99": 36.167399999612826
+      }
+    },
+    {
+      "label": "burst3",
+      "concurrency": 64,
+      "n": 64,
+      "ok": 32,
+      "responses": {
+        "503/gateway_busy": 32,
+        "200/ok": 32
+      },
+      "seconds": 0.6342783000000054,
+      "rps": 50.4510401822035,
+      "ttft": {
+        "p50": 280.32919999895967,
+        "p95": 411.48449999855075,
+        "p99": 423.93210000045656
+      },
+      "end": {
+        "p50": 507.25840000086464,
+        "p95": 623.7208000002283,
+        "p99": 630.853599999682
+      },
+      "pool_samples": 3,
+      "peak": {
+        "active": 32.0,
+        "queued": 0.0,
+        "borrowed": 18.0
+      },
+      "min_free_mib": 2497,
+      "lock_delta": {
+        "Innodb_row_lock_time": 3313,
+        "Innodb_row_lock_waits": 45
+      },
+      "acquisitions": 257.0,
+      "mean_acquire_ms": 0.0013856031128416475,
+      "rejected_ms": {
+        "p50": 28.065100001185783,
+        "p95": 36.8953999986843,
+        "p99": 37.17520000100194
+      }
+    },
+    {
+      "label": "recovery8",
+      "concurrency": 8,
+      "n": 1238,
+      "ok": 1238,
+      "responses": {
+        "200/ok": 1238
+      },
+      "seconds": 60.25824020000073,
+      "rps": 20.544907980900263,
+      "ttft": {
+        "p50": 153.4646000000066,
+        "p95": 238.08979999921576,
+        "p99": 297.61540000072273
+      },
+      "end": {
+        "p50": 376.58009999904607,
+        "p95": 491.7034000009153,
+        "p99": 602.7514999987034
+      },
+      "pool_samples": 254,
+      "peak": {
+        "active": 8.0,
+        "queued": 0.0,
+        "borrowed": 17.0
+      },
+      "min_free_mib": 2169,
+      "lock_delta": {
+        "Innodb_row_lock_time": 3802,
+        "Innodb_row_lock_waits": 169
+      },
+      "acquisitions": 10125.0,
+      "mean_acquire_ms": 0.006789560493827125,
+      "rejected_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    }
+  ],
+  "integrity_ok": true,
+  "passed": true,
+  "mock_sha256": "52197210fa7cb990ac1023f7db6d3bb885599a1b6687e94dcc6e32050d38817e",
+  "gateway_sha256": "e94ca3150c0cdad924aa5d56750fd038faa109c0bf9119c27e42aed9ed4b7cb0",
+  "mysql:8.0": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+  "redis:7.2": "sha256:8ee762cfc4d740ebe5f1371b108487a129cf5fd68b40156d183fc17f0ae512dc",
+  "mysql_settings": {
+    "binlog_group_commit_sync_delay": "750",
+    "binlog_group_commit_sync_no_delay_count": "8",
+    "innodb_doublewrite": "ON",
+    "innodb_flush_log_at_trx_commit": "1",
+    "innodb_flush_method": "O_DIRECT",
+    "innodb_log_writer_threads": "OFF",
+    "innodb_redo_log_capacity": "536870912",
+    "log_bin": "ON",
+    "sync_binlog": "1"
+  },
+  "limit": 32.0,
+  "pool_max": 32.0,
+  "monitor_errors": [],
+  "drained": {
+    "active": 0.0,
+    "queued": 0.0,
+    "borrowed": 0.0
+  },
+  "rejected": 96,
+  "http": 10055,
+  "audit": {
+    "orders": 9959,
+    "mock_calls": 9959,
+    "charges": 9959,
+    "holds": "0.000000000000",
+    "revenue": "0.179262",
+    "cost": "0.089631",
+    "checks": 12
+  },
+  "procurement": {
+    "commitments": 9959,
+    "committed": "0.487991000000",
+    "days": 1,
+    "cap": 100,
+    "per_attempt": 1
+  },
+  "accounting_verified": true,
+  "slo_misses": [],
+  "steady_eval.py_sha256": "f7f626fd169bd55a4a487df940b2601cc9da9c842a53ba2b153ed34dac9a0a99",
+  "capacity_eval.py_sha256": "303764f6ed880b0e19ba806efdba6567760193c6978ef20a5dfbf419b8608550",
+  "samples.jsonl_sha256": "924ac70060f11da22387f9b53d761844cd30f5d310db30c7d5d6511977944d3a",
+  "truth.jsonl_sha256": "04d15b5158f3e9ad70b2fcad09236823a59ad05924c01b0040ae2f748e8576c7",
+  "finished": "2026-12-28T09:01:46.812964+00:00"
+}

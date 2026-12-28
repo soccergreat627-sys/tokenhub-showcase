@@ -1,0 +1,32 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:32px;background:radial-gradient(ellipse at left top,#dcecfb,transparent 60%),radial-gradient(ellipse at right bottom,#ddf5f3,transparent 55%),#f4f7fc;color:#10243f;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+.signin{display:grid;grid-template-columns:47% 53%;width:min(100%,1000px);min-height:594px;overflow:hidden;border-radius:26px;background:white;box-shadow:0 28px 90px #1636571c,0 4px 14px #16365708}
+.identity{position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:40px 44px 49px;overflow:hidden;color:white;background:radial-gradient(ellipse at 70% 35%,#0c5a93,transparent 57%),linear-gradient(145deg,#0b233f,#0d3265 60%,#10294f)}
+.identity:before{content:"";position:absolute;inset:0;background:radial-gradient(#afffff2e .8px,transparent 1px) 0 0/19px 19px;mask-image:linear-gradient(transparent,#000 27%,#000 68%,transparent)}
+.brand{display:flex;align-items:center;gap:11px;letter-spacing:-1px;font-size:26px;font-weight:650}
+.art{position:absolute;width:100%;top:47%;left:0;transform:translateY(-50%);pointer-events:none}
+h1,h2,p{margin:0}
+h1{font-size:27px;letter-spacing:1px;font-weight:600}
+.caption p{margin-top:7px;color:#c4d9f1;letter-spacing:.4px}
+.panel{display:grid;align-items:center;padding:60px clamp(42px,6vw,84px)}
+h2{font-size:30px;font-weight:650;letter-spacing:-.6px}
+.intro{color:#64748a;margin:7px 0 36px}
+label{display:block;font-weight:600;font-size:14px;margin:21px 0 8px}
+.control{height:52px;border:1px solid #d6dfeb;display:flex;gap:12px;align-items:center;padding-left:16px;border-radius:10px;color:#73869e}
+.control:focus-within{border-color:#1c68d9;box-shadow:0 0 0 4px #146ee710;color:#1865d0}
+input,button{font:inherit;background:none;border:0;padding:0}
+button{cursor:pointer;color:inherit}
+input{min-width:0;flex:1;color:#10243f;outline:none}
+input::placeholder{color:#8695aa}
+.panel svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px}
+#showPassword{width:47px;height:48px;display:grid;place-items:center}
+#showPassword:hover{color:#1263ce}
+[aria-pressed=true] .slash{display:none}
+#loginError{min-height:38px;padding-top:7px;color:#b42d2b;font-size:13px}
+.submit{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;background:#155fd4;color:white;height:51px;border-radius:10px;font-weight:600;font-size:16px;box-shadow:0 7px 14px #135dcc20}
+.submit:hover{background:#0e51b9}
+.submit:disabled{opacity:.7;cursor:wait}
+.help{text-align:center;color:#687990;font-size:13px;margin-top:24px}
+@media(max-width:820px){.signin{grid-template-columns:40% 60%}.identity{padding:32px 24px}.caption h1{font-size:23px}.caption p{font-size:13px}}
+@media(max-width:680px){body{padding:17px}.signin{max-width:450px;display:block;min-height:0;border-radius:20px}.identity{padding:24px 26px}.brand{font-size:23px}.brand svg{width:33px}.caption{display:none}.art{width:170px;right:-16px;left:auto}.panel{padding:34px 25px 30px}h2{font-size:25px}.intro{font-size:14px;margin-bottom:27px}.help{margin-top:20px}}

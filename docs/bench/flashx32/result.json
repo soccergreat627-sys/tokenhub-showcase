@@ -1,0 +1,159 @@
+{
+  "model": "glm-4-flashx-250414",
+  "gateway_sha256": "7b567a622e99a5735c0b2d0020674cc006b11bffde1ab02dbfcba9d015041848",
+  "live_runs": [
+    {
+      "started": "2026-12-27T20:08:34.593767+00:00",
+      "finished": "2026-12-27T20:09:21.052045+00:00",
+      "requests": 98,
+      "missing_cost": 0,
+      "known_usage_quote": "0.000437800000",
+      "local_debits": "0.000773300000",
+      "commitments": "0.001778100000",
+      "duplicate_status": 409,
+      "interruptions": {
+        "localStops": 0,
+        "notifiedStops": 0,
+        "polledStops": 0,
+        "sweepErrors": 0
+      },
+      "timings": {
+        "plain": {
+          "n": 1,
+          "first_ms": {
+            "p50": 687.0,
+            "p95": 687.0,
+            "max": 687.0
+          },
+          "end_ms": {
+            "p50": 687.0,
+            "p95": 687.0,
+            "max": 687.0
+          }
+        },
+        "stream": {
+          "n": 1,
+          "first_ms": {
+            "p50": 344.0,
+            "p95": 344.0,
+            "max": 344.0
+          },
+          "end_ms": {
+            "p50": 734.0,
+            "p95": 734.0,
+            "max": 734.0
+          }
+        },
+        "r1-c32": {
+          "n": 32,
+          "first_ms": {
+            "p50": 812.0,
+            "p95": 1078.0,
+            "max": 1109.0
+          },
+          "end_ms": {
+            "p50": 1281.0,
+            "p95": 1922.0,
+            "max": 1969.0
+          }
+        },
+        "r2-c32": {
+          "n": 32,
+          "first_ms": {
+            "p50": 547.0,
+            "p95": 1031.0,
+            "max": 1391.0
+          },
+          "end_ms": {
+            "p50": 1063.0,
+            "p95": 2093.0,
+            "max": 2218.0
+          }
+        },
+        "r3-c32": {
+          "n": 32,
+          "first_ms": {
+            "p50": 469.0,
+            "p95": 813.0,
+            "max": 1188.0
+          },
+          "end_ms": {
+            "p50": 938.0,
+            "p95": 1906.0,
+            "max": 2031.0
+          }
+        }
+      },
+      "stops": [],
+      "ledger_sha256": "fa87aadd33d0b3bd7b3dd765d36dd981fd6d27c1de886b3f64b49854dc20ec92",
+      "client_sha256": "e8761de92f8fd37a4ecedf5e0ab0dd352c966844652897d56c8b44196e70b921"
+    }
+  ],
+  "production": "BLOCKED",
+  "invoices_verified": false,
+  "pool_limit": 32,
+  "mysql_settings": {
+    "binlog_group_commit_sync_delay": "750",
+    "binlog_group_commit_sync_no_delay_count": "8",
+    "innodb_doublewrite": "ON",
+    "innodb_flush_log_at_trx_commit": "1",
+    "innodb_flush_method": "O_DIRECT",
+    "innodb_log_writer_threads": "OFF",
+    "innodb_redo_log_capacity": "536870912",
+    "log_bin": "ON",
+    "sync_binlog": "1"
+  },
+  "mode": "burst32",
+  "client_overlap": {
+    "r1-c32": {
+      "clients": 32,
+      "launch_spread_ms": 3.0,
+      "all_in_flight_ms": 950.0
+    },
+    "r2-c32": {
+      "clients": 32,
+      "launch_spread_ms": 6.001,
+      "all_in_flight_ms": 883.999
+    },
+    "r3-c32": {
+      "clients": 32,
+      "launch_spread_ms": 5.999,
+      "all_in_flight_ms": 811.005
+    }
+  },
+  "four_wallet_waves": {
+    "32": {
+      "n": 96,
+      "first_ms": {
+        "p50": 563.0,
+        "p95": 1047.0,
+        "max": 1391.0
+      },
+      "end_ms": {
+        "p50": 1156.0,
+        "p95": 1969.0,
+        "max": 2218.0
+      }
+    }
+  },
+  "reported_input": 2046,
+  "reported_output": 2332,
+  "verified_orders": 98,
+  "unresolved_usage": 0,
+  "known_usage_quote_cny": "0.000437800000",
+  "virtual_customer_debits": "0.000773300000",
+  "wave_latency": {
+    "n": 96,
+    "first_ms": {
+      "p50": 563.0,
+      "p95": 1047.0,
+      "max": 1391.0
+    },
+    "end_ms": {
+      "p50": 1156.0,
+      "p95": 1969.0,
+      "max": 2218.0
+    }
+  },
+  "engineering": "PASS"
+}

@@ -1,0 +1,11 @@
+# MySQL 8.0 tuning for the measured local volume. Inherit the named wallet volume.
+services:
+  mysql:
+    command:
+      - --innodb-flush-method=O_DIRECT
+      - --innodb-log-writer-threads=OFF
+      - --innodb-redo-log-capacity=512M
+      - --binlog-group-commit-sync-delay=750
+      - --binlog-group-commit-sync-no-delay-count=8
+      - --innodb-flush-log-at-trx-commit=1
+      - --sync-binlog=1

@@ -1,0 +1,59 @@
+<!doctype html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TokenHub 控制台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%276%27 fill=%27%231677ff%27/%3E%3Ctext x=%2712%27 y=%2717%27 font-size=%2714%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27sans-serif%27 font-weight=%27700%27%3ET%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="checking" class="auth-check" role="status">正在验证登录信息…</main>
+<div class="layout" hidden>
+  <aside class="sider">
+    <div class="logo"><span class="logo-mark">T</span><span>TokenHub</span></div>
+    <div class="menu-group">管理</div>
+    <a class="menu-item" href="#/overview" data-route="/overview">概览</a>
+    <a class="menu-item" href="#/members" data-route="/members">成员与额度</a>
+    <a class="menu-item" href="#/models" data-route="/models">模型与上游</a>
+    <a class="menu-item" href="#/requests" data-route="/requests">请求记录</a>
+    <a class="menu-item" href="#/ops" data-route="/ops">对账与恢复</a>
+    <a class="menu-item" href="#/campaigns" data-route="/campaigns">活动管理</a>
+    <div class="menu-group">成员</div>
+    <a class="menu-item" href="#/playground" data-route="/playground">调用台</a>
+    <a class="menu-item" href="#/history" data-route="/history">我的调用</a>
+    <a class="menu-item" href="#/me" data-route="/me">我的钱包</a>
+    <a class="menu-item" href="#/packs" data-route="/packs">限时额度包</a>
+    <div class="sider-foot"><a href="/swagger-ui.html">API 文档 ↗</a></div>
+  </aside>
+  <div class="main">
+    <header class="header">
+      <div class="crumb" id="crumb">概览</div>
+      <div class="header-right">
+        <span class="keychip set" id="adminChip"></span>
+        <button class="btn btn-sm" id="logout">退出</button><button class="btn btn-sm" id="toggleLog" type="button">请求日志</button>
+      </div>
+    </header>
+    <main class="content" id="page"></main>
+    <section class="card logcard" id="logcard" hidden>
+      <div class="card-title"><h2>请求 / 响应</h2><button class="btn btn-sm" id="clearLog" type="button">清空</button></div>
+      <pre id="log" class="log muted">每次操作都会在这里显示发出的请求和收到的响应。</pre>
+    </section>
+  </div>
+</div>
+<dialog id="modal" class="modal">
+  <form method="dialog" id="modalForm">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody" class="modal-body"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </form>
+</dialog>
+<div id="toast" class="toast" hidden></div>
+<script src="session.js"></script>
+<script src="streams.js"></script>
+<script src="app.js"></script>
+<script src="usage.js"></script>
+<script src="workspace.js"></script>
+</body>
+</html>

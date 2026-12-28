@@ -1,0 +1,437 @@
+{
+  "started": "2026-12-28T08:05:23.486391+00:00",
+  "local_mock": true,
+  "production": false,
+  "free_at_start_mib": 1444,
+  "threads": 20,
+  "platform": "Windows-10-10.0.19044-SP0",
+  "python": "3.12.7",
+  "jvm": "java version \"25.0.4.1\" 2026-08-18 LTS",
+  "slo": {
+    "c8": {
+      "ttft": 250,
+      "end": 650,
+      "rps": 16
+    },
+    "c16": {
+      "ttft": 450,
+      "end": 800,
+      "rps": 28
+    },
+    "c32": {
+      "ttft": 600,
+      "end": 900,
+      "rps": 48
+    },
+    "hot16": {
+      "ttft": 1000,
+      "end": 1800,
+      "rps": 10
+    },
+    "recovery8": {
+      "ttft": 250,
+      "end": 650,
+      "rps": 16
+    }
+  },
+  "reject_p95_ms": 500,
+  "duration": 60,
+  "runs": [
+    {
+      "label": "warm",
+      "concurrency": 8,
+      "n": 32,
+      "ok": 32,
+      "responses": {
+        "200/ok": 32
+      },
+      "seconds": 2.3652486999999383,
+      "rps": 13.529232676462664,
+      "ttft": {
+        "p50": 223.9926000002015,
+        "p95": 494.40409999988333,
+        "p99": 549.1447000003973
+      },
+      "end": {
+        "p50": 543.2359000005818,
+        "p95": 750.996099999611,
+        "p99": 776.3541000003897
+      }
+    },
+    {
+      "label": "c8",
+      "concurrency": 8,
+      "n": 967,
+      "ok": 967,
+      "responses": {
+        "200/ok": 967
+      },
+      "seconds": 60.48070590000043,
+      "rps": 15.988570001131437,
+      "ttft": {
+        "p50": 211.64219999991474,
+        "p95": 301.28180000065186,
+        "p99": 400.8512000000337
+      },
+      "end": {
+        "p50": 487.22949999955745,
+        "p95": 634.2516000004252,
+        "p99": 747.7774000008139
+      },
+      "pool_samples": 251,
+      "peak": {
+        "active": 8.0,
+        "queued": 0.0,
+        "borrowed": 8.0
+      },
+      "min_free_mib": 903,
+      "lock_delta": {
+        "Innodb_row_lock_time": 3091,
+        "Innodb_row_lock_waits": 126
+      },
+      "acquisitions": 11179.0,
+      "mean_acquire_ms": 0.006097486358350478,
+      "rejected_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    {
+      "label": "c16",
+      "concurrency": 16,
+      "n": 1568,
+      "ok": 1568,
+      "responses": {
+        "200/ok": 1568
+      },
+      "seconds": 60.55380299999979,
+      "rps": 25.894327396745098,
+      "ttft": {
+        "p50": 267.4343000007866,
+        "p95": 431.83009999938804,
+        "p99": 550.7299000000785
+      },
+      "end": {
+        "p50": 585.4646999996476,
+        "p95": 813.1836000002295,
+        "p99": 1745.8645999995497
+      },
+      "pool_samples": 263,
+      "peak": {
+        "active": 16.0,
+        "queued": 0.0,
+        "borrowed": 16.0
+      },
+      "min_free_mib": 324,
+      "lock_delta": {
+        "Innodb_row_lock_time": 15770,
+        "Innodb_row_lock_waits": 357
+      },
+      "acquisitions": 17540.0,
+      "mean_acquire_ms": 0.016854629418472062,
+      "rejected_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    {
+      "label": "c32",
+      "concurrency": 32,
+      "n": 2657,
+      "ok": 2657,
+      "responses": {
+        "200/ok": 2657
+      },
+      "seconds": 60.56193979999989,
+      "rps": 43.87243884153138,
+      "ttft": {
+        "p50": 341.98490000017046,
+        "p95": 536.5013999999064,
+        "p99": 634.629600000153
+      },
+      "end": {
+        "p50": 708.3090999994965,
+        "p95": 967.2353999994812,
+        "p99": 1122.1462999992582
+      },
+      "pool_samples": 263,
+      "peak": {
+        "active": 32.0,
+        "queued": 1.0,
+        "borrowed": 32.0
+      },
+      "min_free_mib": 378,
+      "lock_delta": {
+        "Innodb_row_lock_time": 95502,
+        "Innodb_row_lock_waits": 1627
+      },
+      "acquisitions": 29473.0,
+      "mean_acquire_ms": 0.0973541241135955,
+      "rejected_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    {
+      "label": "hot16",
+      "concurrency": 16,
+      "n": 645,
+      "ok": 645,
+      "responses": {
+        "200/ok": 645
+      },
+      "seconds": 60.92260600000009,
+      "rps": 10.587203049061937,
+      "ttft": {
+        "p50": 776.8459999997503,
+        "p95": 1001.9286999995529,
+        "p99": 1100.5296000003
+      },
+      "end": {
+        "p50": 1510.4025999999067,
+        "p95": 1802.4698999997781,
+        "p99": 1898.1370000001334
+      },
+      "pool_samples": 259,
+      "peak": {
+        "active": 16.0,
+        "queued": 0.0,
+        "borrowed": 17.0
+      },
+      "min_free_mib": 353,
+      "lock_delta": {
+        "Innodb_row_lock_time": 655671,
+        "Innodb_row_lock_waits": 1716
+      },
+      "acquisitions": 7387.0,
+      "mean_acquire_ms": 0.006576539867334526,
+      "rejected_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    {
+      "label": "burst1",
+      "concurrency": 64,
+      "n": 64,
+      "ok": 32,
+      "responses": {
+        "200/ok": 32,
+        "503/gateway_busy": 32
+      },
+      "seconds": 0.8439751999994769,
+      "rps": 37.91580605688394,
+      "ttft": {
+        "p50": 334.8288000006505,
+        "p95": 584.21350000026,
+        "p99": 647.0809000002191
+      },
+      "end": {
+        "p50": 696.3666000001467,
+        "p95": 807.5582000001305,
+        "p99": 835.1505999999063
+      },
+      "pool_samples": 4,
+      "peak": {
+        "active": 32.0,
+        "queued": 0.0,
+        "borrowed": 31.0
+      },
+      "min_free_mib": 791,
+      "lock_delta": {
+        "Innodb_row_lock_time": 2280,
+        "Innodb_row_lock_waits": 43
+      },
+      "acquisitions": 396.0,
+      "mean_acquire_ms": 2.4725944444444443,
+      "rejected_ms": {
+        "p50": 180.68140000013955,
+        "p95": 188.2988999996087,
+        "p99": 190.13170000016544
+      }
+    },
+    {
+      "label": "burst2",
+      "concurrency": 64,
+      "n": 64,
+      "ok": 32,
+      "responses": {
+        "200/ok": 32,
+        "503/gateway_busy": 32
+      },
+      "seconds": 1.0058974000003218,
+      "rps": 31.81238961348321,
+      "ttft": {
+        "p50": 414.7080000002461,
+        "p95": 731.9854999996096,
+        "p99": 832.9056000002311
+      },
+      "end": {
+        "p50": 769.2212000001746,
+        "p95": 972.5127000001521,
+        "p99": 993.7356000000364
+      },
+      "pool_samples": 5,
+      "peak": {
+        "active": 32.0,
+        "queued": 0.0,
+        "borrowed": 32.0
+      },
+      "min_free_mib": 777,
+      "lock_delta": {
+        "Innodb_row_lock_time": 3675,
+        "Innodb_row_lock_waits": 39
+      },
+      "acquisitions": 354.0,
+      "mean_acquire_ms": 0.027730508474575512,
+      "rejected_ms": {
+        "p50": 36.917699999321485,
+        "p95": 46.57090000000608,
+        "p99": 48.69909999979427
+      }
+    },
+    {
+      "label": "burst3",
+      "concurrency": 64,
+      "n": 64,
+      "ok": 32,
+      "responses": {
+        "200/ok": 32,
+        "503/gateway_busy": 32
+      },
+      "seconds": 0.8684175999997024,
+      "rps": 36.84863134972272,
+      "ttft": {
+        "p50": 335.7161999992968,
+        "p95": 610.0490999997419,
+        "p99": 640.2741000001697
+      },
+      "end": {
+        "p50": 678.2671000000846,
+        "p95": 862.9141999999774,
+        "p99": 863.5475999999471
+      },
+      "pool_samples": 4,
+      "peak": {
+        "active": 32.0,
+        "queued": 0.0,
+        "borrowed": 32.0
+      },
+      "min_free_mib": 714,
+      "lock_delta": {
+        "Innodb_row_lock_time": 3325,
+        "Innodb_row_lock_waits": 41
+      },
+      "acquisitions": 354.0,
+      "mean_acquire_ms": 0.05113389830508456,
+      "rejected_ms": {
+        "p50": 43.32619999968301,
+        "p95": 54.08450000049925,
+        "p99": 54.58230000022013
+      }
+    },
+    {
+      "label": "recovery8",
+      "concurrency": 8,
+      "n": 973,
+      "ok": 973,
+      "responses": {
+        "200/ok": 973
+      },
+      "seconds": 60.45333870000013,
+      "rps": 16.095058121248115,
+      "ttft": {
+        "p50": 205.04540000001725,
+        "p95": 314.41050000012183,
+        "p99": 395.6140000000232
+      },
+      "end": {
+        "p50": 482.642300000407,
+        "p95": 648.5526999995272,
+        "p99": 751.6638000006424
+      },
+      "pool_samples": 255,
+      "peak": {
+        "active": 8.0,
+        "queued": 0.0,
+        "borrowed": 26.0
+      },
+      "min_free_mib": 415,
+      "lock_delta": {
+        "Innodb_row_lock_time": 3534,
+        "Innodb_row_lock_waits": 146
+      },
+      "acquisitions": 11273.0,
+      "mean_acquire_ms": 0.0046007540140157975,
+      "rejected_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    }
+  ],
+  "integrity_ok": true,
+  "passed": false,
+  "mock_sha256": "52197210fa7cb990ac1023f7db6d3bb885599a1b6687e94dcc6e32050d38817e",
+  "gateway_sha256": "90cd6b7c81f8cc4ac62d7939831efeac04d67785775e3e085cfc0dfd68fb4c03",
+  "mysql:8.0": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+  "redis:7.2": "sha256:8ee762cfc4d740ebe5f1371b108487a129cf5fd68b40156d183fc17f0ae512dc",
+  "mysql_settings": {
+    "binlog_group_commit_sync_delay": "750",
+    "binlog_group_commit_sync_no_delay_count": "8",
+    "innodb_doublewrite": "ON",
+    "innodb_flush_log_at_trx_commit": "1",
+    "innodb_flush_method": "O_DIRECT",
+    "innodb_log_writer_threads": "OFF",
+    "innodb_redo_log_capacity": "536870912",
+    "log_bin": "ON",
+    "sync_binlog": "1"
+  },
+  "limit": 32.0,
+  "pool_max": 32.0,
+  "monitor_errors": [],
+  "drained": {
+    "active": 0.0,
+    "queued": 0.0,
+    "borrowed": 0.0
+  },
+  "rejected": 96,
+  "http": 7034,
+  "audit": {
+    "orders": 6938,
+    "mock_calls": 6938,
+    "charges": 6938,
+    "holds": "0.000000000000",
+    "revenue": "0.124884",
+    "cost": "0.062442",
+    "checks": 12
+  },
+  "procurement": {
+    "commitments": 6938,
+    "committed": "0.339962000000",
+    "days": 1,
+    "cap": 100,
+    "per_attempt": 1
+  },
+  "accounting_verified": true,
+  "slo_misses": [
+    "c8/ttft",
+    "c8/rps",
+    "c16/end",
+    "c16/rps",
+    "c32/end",
+    "c32/rps",
+    "hot16/ttft",
+    "hot16/end",
+    "recovery8/ttft"
+  ],
+  "steady_eval.py_sha256": "f7f626fd169bd55a4a487df940b2601cc9da9c842a53ba2b153ed34dac9a0a99",
+  "capacity_eval.py_sha256": "303764f6ed880b0e19ba806efdba6567760193c6978ef20a5dfbf419b8608550",
+  "samples.jsonl_sha256": "68ff8c7205a6f85771ccf475211df57bbcd93683bea0db0e3db1253397770b6d",
+  "truth.jsonl_sha256": "ebd3bdb079624ae0e006183015e59d46bc2fbba9bf7275cf0a9f07f8b28c5aa8",
+  "finished": "2026-12-28T08:11:22.204110+00:00"
+}

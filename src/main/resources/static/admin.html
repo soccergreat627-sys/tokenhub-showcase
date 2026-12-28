@@ -1,0 +1,434 @@
+<!doctype html>
+<!-- Dev console for features 1-4 (members, credits, API keys, models and one chat call). Served by Spring Boot from classpath:/static at /admin.html.
+     Plain HTML + fetch, no build step. Every button maps to one endpoint in docs/api/01-*.md and 02-*.md.
+     Use /console/ for the current interface. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>TokenHub 管理台（开发版）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --line:#e5e7eb; --ink:#111827; --muted:#6b7280; --blue:#2563eb; --red:#b91c1c; --green:#047857; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:12px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  header span { color:var(--muted); }
+  header label { margin-left:auto; flex-direction:row; align-items:center; gap:8px; }
+  header input { min-width:360px; font-family: ui-monospace, Consolas, monospace; }
+  main { display:grid; grid-template-columns: 1fr 380px; gap:16px; padding:16px 24px; max-width:1300px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .card h2 { font-size:14px; margin:0 0 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .card h2 code { font-weight:normal; color:var(--muted); font-size:12px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  td.num { font-variant-numeric: tabular-nums; }
+  td.mono { font-family: ui-monospace, Consolas, monospace; font-size:12px; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); }
+  .pill.ACTIVE { color:var(--green); border-color:#a7f3d0; background:#ecfdf5; }
+  .pill.DISABLED { color:var(--muted); background:#f3f4f6; }
+  .pill.ADMIN { color:var(--blue); border-color:#bfdbfe; background:#eff6ff; }
+  button { font:inherit; padding:5px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); cursor:pointer; }
+  button.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+  button:hover { filter:brightness(0.97); }
+  form { display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+  input, select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; min-width:160px; }
+  .stack { display:flex; flex-direction:column; gap:16px; }
+  #log { font: 12px/1.45 ui-monospace, Consolas, monospace; white-space:pre-wrap; word-break:break-all; max-height:70vh; overflow:auto; margin:0; }
+  .req { color:var(--blue); }
+  .ok { color:var(--green); }
+  .err { color:var(--red); }
+  .muted { color:var(--muted); }
+  .hint { font-size:12px; color:var(--muted); margin:8px 0 0; }
+  .kv { display:grid; grid-template-columns: auto 1fr; gap:4px 16px; margin:8px 0 0; font-variant-numeric: tabular-nums; }
+  .kv dt { color:var(--muted); }
+  .kv dd { margin:0; }
+  dialog { border:1px solid var(--line); border-radius:8px; padding:16px; min-width:380px; max-width:560px; }
+  dialog h3 { margin:0 0 12px; font-size:14px; }
+  .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+  .secret { font-family: ui-monospace, Consolas, monospace; background:#fef3c7; border:1px solid #fcd34d; padding:8px; border-radius:6px; word-break:break-all; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TokenHub 管理台</h1>
+  <span>开发版 · 功能 1 成员与额度 · 功能 2 凭证与鉴权</span>
+</header>
+
+<main>
+  <div class="stack">
+    <section class="card" style="border-color:#fcd34d; background:#fffbeb">
+      <h2>第 0 步：管理员 Key <code>Authorization: Bearer ...</code></h2>
+      <form onsubmit="return false">
+        <label style="flex:1">启动日志里打印的那把（或给 ADMIN 成员发的）
+          <input id="adminKey" style="width:100%; font-family:ui-monospace, Consolas, monospace" placeholder="sk-th-...">
+        </label>
+      </form>
+      <p class="hint">下面所有 /api/admin 请求都会带上它。留空 → 401；填成员的 key → 403。填完直接点下面的按钮即可，会自动保存在这个浏览器里。</p>
+    </section>
+
+    <section class="card">
+      <h2>新建成员 <code>POST /api/admin/users</code></h2>
+      <form id="createForm">
+        <label>用户名 <input name="username" placeholder="lin_yx" required></label>
+        <label>角色
+          <select name="role"><option value="">（默认 MEMBER）</option><option>MEMBER</option><option>ADMIN</option></select>
+        </label>
+        <button class="primary" type="submit">创建</button>
+      </form>
+      <p class="hint">3–64 位字母、数字、下划线。重名返回 409，格式不对返回 400。</p>
+    </section>
+
+    <section class="card">
+      <h2>成员列表 <code>GET /api/admin/users</code> <button id="reload" type="button">刷新</button></h2>
+      <table>
+        <thead><tr><th>ID</th><th>用户名</th><th>角色</th><th>状态</th><th>余额 $</th><th>预留中 $</th><th>创建时间 (UTC)</th><th></th></tr></thead>
+        <tbody id="rows"><tr><td colspan="8" class="muted">点"刷新"加载</td></tr></tbody>
+      </table>
+      <p class="hint">所有 /api/admin 请求都带顶部的管理员 Key。没填 → 401；填成员的 key → 403。</p>
+    </section>
+
+    <section class="card" id="ledgerCard" hidden>
+      <h2><span>流水 · <span id="ledgerWho"></span></span> <code>GET /api/admin/wallets/{id}/ledger</code></h2>
+      <table>
+        <thead><tr><th>ID</th><th>类型</th><th>金额 $</th><th>幂等键</th><th>备注</th><th>操作人</th><th>时间 (UTC)</th></tr></thead>
+        <tbody id="ledgerRows"></tbody>
+      </table>
+    </section>
+
+    <section class="card" id="keysCard" hidden>
+      <h2><span>Key · <span id="keysWho"></span></span> <code>GET /api/admin/users/{id}/keys</code></h2>
+      <table>
+        <thead><tr><th>ID</th><th>名字</th><th>前缀</th><th>状态</th><th>创建时间 (UTC)</th><th>最近使用</th></tr></thead>
+        <tbody id="keyRows"></tbody>
+      </table>
+      <p class="hint">这里只有前缀，明文只在创建那一次返回过。</p>
+    </section>
+
+    <section class="card">
+      <h2>我的（成员视角） <code>GET /api/me/wallet · /api/me/ledger</code></h2>
+      <form id="meForm">
+        <label>成员的 Key <input id="meKey" placeholder="sk-th-...（给某个成员发的那把）" style="min-width:360px"></label>
+        <button type="button" id="meWallet">我的额度</button>
+        <button type="button" id="meLedger">我的流水</button>
+      </form>
+      <dl class="kv" id="meKv" hidden>
+        <dt>userId</dt><dd id="meUser"></dd>
+        <dt>余额</dt><dd id="meBalance"></dd>
+        <dt>预留中</dt><dd id="meReserved"></dd>
+        <dt>可用</dt><dd id="meAvailable"></dd>
+      </dl>
+      <table id="meLedgerTable" hidden style="margin-top:8px">
+        <thead><tr><th>ID</th><th>类型</th><th>金额 $</th><th>备注</th><th>时间 (UTC)</th></tr></thead>
+        <tbody id="meLedgerRows"></tbody>
+      </table>
+      <p class="hint">"我是谁"来自 key，不来自 URL：成员只能看到自己的。</p>
+    </section>
+
+    <section class="card">
+      <h2>模型配置（管理员） <code>POST /api/admin/providers · /models · /models/{id}/routes · /models/{id}/pricing</code></h2>
+      <div class="actions">
+        <button type="button" id="setupMock" title="建 mock 上游、demo-chat 模型、一条路由、一个价格版本；第二次点应该 409">一键配置模拟上游</button>
+        <button type="button" id="reloadModels">刷新配置</button>
+      </div>
+      <table id="modelTable" hidden style="margin-top:8px">
+        <thead><tr><th>id</th><th>模型</th><th>最大输出</th><th>状态</th><th>当前价（输入 / 输出，每百万 token）</th><th>路由</th></tr></thead>
+        <tbody id="modelRows"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>模拟一次调用（成员视角） <code>POST /v1/chat/completions</code></h2>
+      <p class="muted" style="margin:0 0 8px">用上面"我的"卡片里的成员 key。接口没写之前是 404，写完就通；成功后自动刷新"我的额度"。</p>
+      <form id="chatForm">
+        <label>模型 <input id="chatModel" value="demo-chat" style="width:140px"></label>
+        <label>max_tokens <input id="chatMax" type="number" value="64" min="1" style="width:90px"></label>
+        <label>Idempotency-Key（可选） <input id="chatIdem" placeholder="留空就不带" style="width:200px"></label>
+        <label style="display:block; margin-top:8px">消息<br><textarea id="chatMsg" rows="2" style="width:100%">用一句话介绍一下你自己</textarea></label>
+        <button type="submit">发送</button>
+      </form>
+      <dl class="kv" id="chatKv" hidden>
+        <dt>状态</dt><dd id="chatStatus"></dd>
+        <dt>X-Request-Id</dt><dd id="chatRid"></dd>
+        <dt>usage</dt><dd id="chatUsage"></dd>
+        <dt>回复</dt><dd id="chatText"></dd>
+      </dl>
+    </section>
+
+  </div>
+
+  <aside class="card">
+    <h2>请求 / 响应 <button id="clearLog" type="button">清空</button></h2>
+    <pre id="log" class="muted">每次点击都会在这里显示发出的请求和收到的响应。
+接口还没写出来时会看到 404 —— 这就是接下来要补的东西。</pre>
+  </aside>
+</main>
+
+<dialog id="grantDialog">
+  <h3>加额度 <code id="grantPath"></code></h3>
+  <form id="grantForm" method="dialog">
+    <label>金额（美元） <input name="amount" placeholder="10" required></label>
+    <label>备注 <input name="note" placeholder="12 月预算"></label>
+    <label>幂等键 <input name="idempotencyKey" required></label>
+    <div class="actions">
+      <button type="button" id="grantCancel">取消</button>
+      <button class="primary" type="submit">提交</button>
+      <button type="button" id="grantRepeat" title="用同一个幂等键再提交一次，应该返回 409">重复提交（测幂等）</button>
+    </div>
+  </form>
+  <p class="hint">幂等键代表"这一次操作"。重试带同一个键，服务端只入账一次。</p>
+</dialog>
+
+<dialog id="keyDialog">
+  <h3>发 key <code id="keyPath"></code></h3>
+  <form id="keyForm" method="dialog">
+    <label>名字 <input name="name" placeholder="laptop" required></label>
+    <div class="actions">
+      <button type="button" id="keyCancel">取消</button>
+      <button class="primary" type="submit">生成</button>
+    </div>
+  </form>
+  <div id="keyResult" hidden>
+    <p class="hint">明文只显示这一次，复制走；库里只有哈希。</p>
+    <div class="secret" id="keyPlain"></div>
+    <div class="actions"><button type="button" id="keyCopy">复制</button><button type="button" id="keyClose">关闭</button></div>
+  </div>
+</dialog>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const log = $('#log');
+
+// admin key lives in this browser only (localStorage), so a page refresh keeps it
+$('#adminKey').value = localStorage.getItem('tokenhub.adminKey') || '';
+$('#adminKey').onchange = () => localStorage.setItem('tokenhub.adminKey', $('#adminKey').value.trim());
+
+function print(kind, text) {
+  const line = document.createElement('div');
+  line.className = kind;
+  line.textContent = text;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+// key: which API key to send. Default = the admin key from the header; the "我的" card passes the member key.
+async function call(method, path, body, key) {
+  const token = (key ?? $('#adminKey').value).trim();
+  print('req', `\n→ ${method} ${path}` + (token ? `\n  Authorization: Bearer ${token.slice(0, 10)}…` : '\n  (no Authorization header)') + (body ? `\n  ${JSON.stringify(body)}` : ''));
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  let res;
+  try {
+    res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  } catch (e) {
+    print('err', `← 网络错误：${e.message}（程序没启动？）`);
+    throw e;
+  }
+  const text = await res.text();
+  let data = text;
+  try { data = text ? JSON.parse(text) : null; } catch (_) {}
+  const shown = (data && typeof data === 'object' && data.key) ? { ...data, key: data.key.slice(0, 10) + '…(明文见弹窗)' } : data;
+  print(res.ok ? 'ok' : 'err', `← ${res.status} ${res.statusText}\n  ${typeof shown === 'string' ? shown : JSON.stringify(shown, null, 2)}`);
+  if (!res.ok) throw new Error(`${res.status}`);
+  return data;
+}
+
+function money(s) { return s == null ? '-' : String(s).replace(/\.?0+$/, '') || '0'; }
+function when(s) { return s ? s.replace('T', ' ').replace(/\.\d+Z$/, 'Z') : '-'; }
+
+async function loadUsers() {
+  const rows = $('#rows');
+  try {
+    const users = await call('GET', '/api/admin/users');
+    rows.innerHTML = '';
+    if (!users.length) { rows.innerHTML = '<tr><td colspan="8" class="muted">还没有成员</td></tr>'; return; }
+    for (const u of users) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="num">${u.id}</td>
+        <td>${u.username}</td>
+        <td><span class="pill ${u.role}">${u.role}</span></td>
+        <td><span class="pill ${u.status}">${u.status}</span></td>
+        <td class="num">${money(u.balance)}</td>
+        <td class="num">${money(u.reserved)}</td>
+        <td class="muted">${when(u.createdAt)}</td>
+        <td>
+          <button data-act="grant" data-id="${u.id}" data-name="${u.username}">加额度</button>
+          <button data-act="ledger" data-id="${u.id}" data-name="${u.username}">流水</button>
+          <button data-act="newkey" data-id="${u.id}" data-name="${u.username}">发 key</button>
+          <button data-act="keys" data-id="${u.id}" data-name="${u.username}">key 列表</button>
+          <button data-act="toggle" data-id="${u.id}" data-status="${u.status}">${u.status === 'ACTIVE' ? '禁用' : '启用'}</button>
+        </td>`;
+      rows.appendChild(tr);
+    }
+  } catch (_) {
+    rows.innerHTML = '<tr><td colspan="8" class="err">加载失败，看右边的响应</td></tr>';
+  }
+}
+
+$('#reload').onclick = loadUsers;
+$('#clearLog').onclick = () => { log.textContent = ''; };
+
+$('#createForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const body = { username: f.get('username') };
+  if (f.get('role')) body.role = f.get('role');
+  try { await call('POST', '/api/admin/users', body); e.target.reset(); await loadUsers(); } catch (_) {}
+};
+
+async function showKeys(id, name) {
+  try {
+    const keys = await call('GET', `/api/admin/users/${id}/keys`);
+    $('#keysWho').textContent = `${name} (id ${id})`;
+    $('#keyRows').innerHTML = keys.length ? keys.map(k => `
+      <tr><td class="num">${k.id}</td><td>${k.name}</td><td class="mono">${k.keyHint}</td>
+          <td><span class="pill ${k.status}">${k.status}</span></td>
+          <td class="muted">${when(k.createdAt)}</td><td class="muted">${when(k.lastUsedAt)}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="muted">没有 key</td></tr>';
+    $('#keysCard').hidden = false;
+  } catch (_) {}
+}
+
+$('#rows').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.dataset.id;
+  if (b.dataset.act === 'toggle') {
+    const next = b.dataset.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
+    try { await call('PATCH', `/api/admin/users/${id}/status`, { status: next }); await loadUsers(); } catch (_) {}
+  } else if (b.dataset.act === 'grant') {
+    const d = $('#grantDialog');
+    d.dataset.id = id;
+    $('#grantPath').textContent = `POST /api/admin/wallets/${id}/grants`;
+    $('#grantForm').reset();
+    $('#grantForm').idempotencyKey.value = `grant-${id}-${Date.now()}`;
+    d.showModal();
+  } else if (b.dataset.act === 'ledger') {
+    try {
+      const page = await call('GET', `/api/admin/wallets/${id}/ledger`);
+      const items = Array.isArray(page) ? page : (page.items || []);
+      $('#ledgerWho').textContent = `${b.dataset.name} (id ${id})`;
+      $('#ledgerRows').innerHTML = items.length ? items.map(x => `
+        <tr><td class="num">${x.id}</td><td>${x.entryType}</td><td class="num">${money(x.amount)}</td>
+            <td class="mono">${x.idemKey}</td><td>${x.note ?? ''}</td><td class="muted">${x.createdBy ?? '-'}</td><td class="muted">${when(x.createdAt)}</td></tr>`).join('')
+        : '<tr><td colspan="7" class="muted">没有流水</td></tr>';
+      $('#ledgerCard').hidden = false;
+    } catch (_) {}
+  } else if (b.dataset.act === 'newkey') {
+    const d = $('#keyDialog');
+    d.dataset.id = id; d.dataset.name = b.dataset.name;
+    $('#keyPath').textContent = `POST /api/admin/users/${id}/keys`;
+    $('#keyForm').reset();
+    $('#keyForm').hidden = false; $('#keyResult').hidden = true;
+    d.showModal();
+  } else if (b.dataset.act === 'keys') {
+    await showKeys(id, b.dataset.name);
+  }
+};
+
+async function submitGrant() {
+  const d = $('#grantDialog');
+  const f = new FormData($('#grantForm'));
+  const body = { amount: f.get('amount'), idempotencyKey: f.get('idempotencyKey') };
+  if (f.get('note')) body.note = f.get('note');
+  try { await call('POST', `/api/admin/wallets/${d.dataset.id}/grants`, body); await loadUsers(); } catch (_) {}
+}
+$('#grantForm').onsubmit = async (e) => { e.preventDefault(); await submitGrant(); $('#grantDialog').close(); };
+$('#grantRepeat').onclick = submitGrant;          // same key again -> expect 409
+$('#grantCancel').onclick = () => $('#grantDialog').close();
+
+$('#keyForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const d = $('#keyDialog');
+  const name = new FormData($('#keyForm')).get('name');
+  try {
+    const created = await call('POST', `/api/admin/users/${d.dataset.id}/keys`, { name });
+    $('#keyPlain').textContent = created.key;        // shown once, never retrievable again
+    $('#keyForm').hidden = true; $('#keyResult').hidden = false;
+    await showKeys(d.dataset.id, d.dataset.name);
+  } catch (_) { d.close(); }
+};
+$('#keyCancel').onclick = () => $('#keyDialog').close();
+$('#keyClose').onclick = () => $('#keyDialog').close();
+$('#keyCopy').onclick = () => navigator.clipboard.writeText($('#keyPlain').textContent);
+
+$('#meWallet').onclick = async () => {
+  try {
+    const w = await call('GET', '/api/me/wallet', null, $('#meKey').value);
+    $('#meUser').textContent = w.userId; $('#meBalance').textContent = money(w.balance);
+    $('#meReserved').textContent = money(w.reserved); $('#meAvailable').textContent = money(w.available);
+    $('#meKv').hidden = false;
+  } catch (_) {}
+};
+$('#meLedger').onclick = async () => {
+  try {
+    const page = await call('GET', '/api/me/ledger', null, $('#meKey').value);
+    const items = page.items || [];
+    $('#meLedgerRows').innerHTML = items.length ? items.map(x => `
+      <tr><td class="num">${x.id}</td><td>${x.entryType}</td><td class="num">${money(x.amount)}</td><td>${x.note ?? ''}</td><td class="muted">${when(x.createdAt)}</td></tr>`).join('')
+      : '<tr><td colspan="5" class="muted">没有流水</td></tr>';
+    $('#meLedgerTable').hidden = false;
+  } catch (_) {}
+};
+
+// ---- feature 4: model config (admin) and one chat call (member) ----
+$('#setupMock').onclick = async () => {
+  try {
+    const p = await call('POST', '/api/admin/providers', { name: 'mock', baseUrl: 'http://localhost:9001/v1', apiKey: null });
+    const m = await call('POST', '/api/admin/models', { name: 'demo-chat', maxOutputTokens: 1024 });
+    await call('POST', `/api/admin/models/${m.id}/routes`, { providerId: p.id, upstreamModel: 'mock-small', priority: 100 });
+    await call('POST', `/api/admin/models/${m.id}/pricing`, { inputPerMillion: '1.000000', outputPerMillion: '2.000000' });
+    await loadModels();
+  } catch (_) {}
+};
+async function loadModels() {
+  try {
+    const list = await call('GET', '/api/admin/models');
+    $('#modelRows').innerHTML = list.length ? list.map(m => `
+      <tr><td class="num">${m.id}</td><td>${m.name}</td><td class="num">${m.maxOutputTokens}</td><td>${m.status}</td>
+        <td>${m.pricing ? money(m.pricing.inputPerMillion) + ' / ' + money(m.pricing.outputPerMillion) : '<span class="muted">没配价</span>'}</td>
+        <td>${(m.routes || []).map(r => `${r.providerName} → ${r.upstreamModel}（优先级 ${r.priority}，${r.status}）`).join('<br>') || '<span class="muted">没配路由</span>'}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="muted">还没有模型</td></tr>';
+    $('#modelTable').hidden = false;
+  } catch (_) {}
+}
+$('#reloadModels').onclick = loadModels;
+
+$('#chatForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const key = $('#meKey').value.trim();
+  const idem = $('#chatIdem').value.trim();
+  const body = { model: $('#chatModel').value.trim(), messages: [{ role: 'user', content: $('#chatMsg').value }], max_tokens: Number($('#chatMax').value) };
+  const headers = { 'Content-Type': 'application/json' };
+  if (key) headers['Authorization'] = `Bearer ${key}`;
+  if (idem) headers['Idempotency-Key'] = idem;
+  print('req', `
+→ POST /v1/chat/completions` + (key ? `
+  Authorization: Bearer ${key.slice(0, 10)}…` : '
+  (no Authorization header)') + (idem ? `
+  Idempotency-Key: ${idem}` : '') + `
+  ${JSON.stringify(body)}`);
+  let res;
+  try { res = await fetch('/v1/chat/completions', { method: 'POST', headers, body: JSON.stringify(body) }); }
+  catch (err) { print('err', `← 网络错误：${err.message}（程序没启动？）`); return; }
+  const text = await res.text();
+  let data = text; try { data = text ? JSON.parse(text) : null; } catch (_) {}
+  const rid = res.headers.get('X-Request-Id');
+  print(res.ok ? 'ok' : 'err', `← ${res.status} ${res.statusText}` + (rid ? `
+  X-Request-Id: ${rid}` : '') + `
+  ${typeof data === 'string' ? data : JSON.stringify(data, null, 2)}`);
+  $('#chatStatus').textContent = res.status;
+  $('#chatRid').textContent = rid || '-';
+  $('#chatUsage').textContent = data && data.usage ? `prompt ${data.usage.prompt_tokens} · completion ${data.usage.completion_tokens} · total ${data.usage.total_tokens}` : '-';
+  $('#chatText').textContent = data && data.choices ? (data.choices[0]?.message?.content ?? '-') : (data && data.error ? `${data.error.type}: ${data.error.message}` : '-');
+  $('#chatKv').hidden = false;
+  if (res.ok && key) $('#meWallet').onclick();      // balance should drop, reserved back to 0
+};
+
+loadUsers();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+server:
+  port: 9001
+
+spring:
+  application:
+    name: mock-upstream
+  threads:
+    virtual:
+      enabled: true   # a "mock-timeout" request parks a thread for 130 s; virtual threads make that free
+
+mock:
+  # Where the truth ledger is appended (one JSON object per line). Relative to the working directory.
+  truth-file: truth.jsonl

@@ -1,0 +1,46 @@
+{
+  "source": "智谱费用中心，按模型、密钥标识和北京时间核对已付款及待付款。",
+  "model": "glm-4-flashx-250414",
+  "minutes": {
+    "D": {
+      "minute": "2026-12-28T18:51+08:00",
+      "model": "glm-4-flashx-250414",
+      "matched_key": true,
+      "settled": true,
+      "calls": 2,
+      "tokens": 90,
+      "paid": "0.000009",
+      "due": "0"
+    },
+    "A": {
+      "minute": "2026-12-28T18:52+08:00",
+      "model": "glm-4-flashx-250414",
+      "matched_key": true,
+      "settled": true,
+      "calls": 1,
+      "tokens": 149,
+      "paid": "0.0000149",
+      "due": "0"
+    },
+    "B": {
+      "minute": "2026-12-28T18:53+08:00",
+      "model": "glm-4-flashx-250414",
+      "matched_key": true,
+      "settled": true,
+      "calls": 1,
+      "tokens": 45,
+      "paid": "0.0000045",
+      "due": "0"
+    },
+    "C": {
+      "minute": "2026-12-28T18:54+08:00",
+      "model": "glm-4-flashx-250414",
+      "matched_key": true,
+      "settled": true,
+      "calls": 33,
+      "tokens": 1485,
+      "paid": "0.0001485",
+      "due": "0"
+    }
+  }
+}

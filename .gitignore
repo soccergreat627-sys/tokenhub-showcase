@@ -1,0 +1,68 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Local secrets: copy deploy/.env.example to deploy/.env and fill it in ###
+.env
+
+### Videos: too big for git ###
+*.mp4
+
+### Logs ###
+*.log
+logs/
+
+### Editor-local settings ###
+.claude/
+
+# mock-upstream writes its truth ledger next to its pom when run from that folder
+mock-upstream/truth.jsonl
+truth.jsonl
+
+# Local isolated demo credentials and runtime
+deploy/demo.env
+deploy/runtime/
+__pycache__/
+
+# Never commit personal credentials or local demo outputs.
+.env.*
+!.env.example
+*.env
+*.key
+*.pem
+*.p12
+*.dpapi
+*.pyc
+*.dump
+.DS_Store
+node_modules/

@@ -1,0 +1,43 @@
+TokenHub 离线分词词表
+=====================
+
+来源  Zhipu AI / zai-org/GLM-4-32B-0414 (MIT, 见 LICENSE)
+版本  077b5c2f5c43bd3239fd605a0600229e8facbd4a
+词表  https://huggingface.co/zai-org/GLM-4-32B-0414/blob/077b5c2f5c43bd3239fd605a0600229e8facbd4a/tokenizer.json
+模板  https://huggingface.co/zai-org/GLM-4-32B-0414/blob/077b5c2f5c43bd3239fd605a0600229e8facbd4a/tokenizer_config.json
+许可  https://huggingface.co/zai-org/GLM-4-32B-0414/blob/077b5c2f5c43bd3239fd605a0600229e8facbd4a/LICENSE
+上游 tokenizer.json 的 SHA-256  76ebeac0d8bd7879ead7b43c16b44981f277e47225de2bd7de9ae1a6cc664a8c
+
+本目录只包含按词号排序的 151329 个普通词的字节序列与许可信息。
+无模型权重。加载无需联网。GlmTokenizer 使用上游的正则分段和 ByteLevel
+字节编码，按分词词号确定相邻片段的合并优先级，同号取最左端。
+对超过 8192 字节的连续片段分块，块边界的合并可能不同。
+用户文本内形如特殊标记的字符串按普通文字计数。
+
+FlashX 输入模板根据 scripts/glm_live.py 的两种探针校准。先计 [gMASK]、
+<sop>，每条计一个角色标记并将换行和正文一起分词，最后计回复角色标记。
+与公开模板相比，略去最终回复标记后的换行，name 不另计。
+docs/bench/flashx32/result.json 记录的整批输入是 2046。此模板估计
+97 份数字请求各 21，另 1 份短句请求 9，合计 2046。
+这项校准不能证明 FlashX 的私有词表、模板与开源模型相同。估计值只覆盖
+所提供的文本，无法确定缓存命中、丢失的尾段和隐藏消耗。
+
+复现打包时把上方指定版本的 tokenizer.json 置于当前目录，执行以下 Python。
+每个词以两字节大端长度开头，紧随原始字节。压缩结果可能随 zlib 版本变化。
+
+import gzip, json, struct
+with open('tokenizer.json', encoding='utf-8') as src:
+    model=json.load(src)['model']
+words=sorted(model['vocab'],key=model['vocab'].get)
+assert len(words)==151329 and max(map(len,words))==512
+ranks=[model['vocab'][a+b] for a,b in model['merges']]
+assert ranks==sorted(ranks)
+# First 256 entries are exactly ByteLevel's one-byte tokens, in byte order within each group.
+raw=list(range(33,127))+list(range(161,173))+list(range(174,256))
+raw += [i for i in range(256) if i not in raw]
+lookup=dict(zip(words[:256],raw))
+with gzip.GzipFile('vocab.bin.gz','wb',mtime=0) as f:
+    for word in words:
+        f.write(struct.pack('>H',len(word)))
+        f.write(bytes(lookup[c] for c in word))
+
