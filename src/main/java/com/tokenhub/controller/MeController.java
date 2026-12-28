@@ -1,15 +1,26 @@
 package com.tokenhub.controller;
 
 import com.tokenhub.common.AuthContext;
+import com.tokenhub.dto.ApiKeyCreatedResponse;
+import com.tokenhub.dto.ApiKeyResponse;
+import com.tokenhub.dto.CreateKeyRequest;
 import com.tokenhub.dto.LedgerEntryResponse;
 import com.tokenhub.dto.LedgerPage;
 import com.tokenhub.dto.WalletResponse;
 import com.tokenhub.entity.LedgerEntry;
+import com.tokenhub.service.ApiKeyService;
 import com.tokenhub.service.WalletService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -23,12 +34,24 @@ public class MeController {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final WalletService walletService;
-    private final com.tokenhub.service.ApiKeyService keys;
+    private final ApiKeyService keys;
 
     @GetMapping("/keys")
-    public List<com.tokenhub.dto.ApiKeyResponse> keys() {
-        return keys.activeForUser(AuthContext.currentUserId()).stream()
-                .map(com.tokenhub.dto.ApiKeyResponse::from).toList();
+    public List<ApiKeyResponse> keys() {
+        return keys.listByUser(AuthContext.currentUserId()).stream().map(ApiKeyResponse::from).toList();
+    }
+
+    @PostMapping("/keys")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiKeyCreatedResponse createKey(@Valid @RequestBody CreateKeyRequest req) {
+        return ApiKeyCreatedResponse.from(keys.create(AuthContext.currentUserId(), req.name(), req.expiresAt(),
+                Boolean.TRUE.equals(req.requireIdempotency())));
+    }
+
+    @DeleteMapping("/keys/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeKey(@PathVariable long id) {
+        keys.revoke(AuthContext.currentUserId(), id);
     }
 
     @GetMapping("/wallet")       // 接口 3.3

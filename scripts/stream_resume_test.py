@@ -112,8 +112,8 @@ def receipt(token, rid, timeout=10):
 
 def check_routes(admin):
     """Never exercise a demo model if its route was repointed at a paid provider."""
-    providers = {p['id']: p for p in query(FIRST, '/api/admin/providers', admin)}
-    models = {m['name']: m for m in query(FIRST, '/api/admin/models', admin)}
+    providers = {p['id']: p for p in query(FIRST, '/api/admin/providers?includeFixtures=true', admin)}
+    models = {m['name']: m for m in query(FIRST, '/api/admin/models?includeFixtures=true', admin)}
     for name, upstream in MODELS.items():
         model = models[name]
         assert model['supportsStreaming'] and len(model['routes']) == 1, name
@@ -215,7 +215,7 @@ def run(member, admin, key, require_kafka=False, readers32=False):
     assert Decimal(before['reserved']) == 0, 'keep stream_tester idle during this test'
     ledger = ME + '/ledger?size=100'
     previous = max((e['id'] for e in query(FIRST, ledger, member)['items']), default=0)
-    recent = query(FIRST, ME + '/requests', member)
+    recent = query(FIRST, ME + '/requests?includeFixtures=true', member)
     if require_kafka:
         starting_sent, starting_received = kafka_counts()
     expected = {}
@@ -250,7 +250,7 @@ def run(member, admin, key, require_kafka=False, readers32=False):
             assert active['state'] == 'IN_FLIGHT' and Decimal(active['reserved']) == Decimal(active['holdAmount']) > 0
             assert active.get('charged') is None and Decimal(active['balance']) == balance(), rid
             for path in (STREAMS + rid, STREAMS + 'by-ref/' + ref):
-                with http(PEER, path + '?after=0', admin, statuses=(403, 404)):
+                with http(PEER, path + '?after=0', admin, statuses=(403,)):
                     pass
             with http(FIRST, STREAMS + rid + '?after=-1', member, statuses=(400,)):
                 pass
@@ -264,7 +264,8 @@ def run(member, admin, key, require_kafka=False, readers32=False):
                 assert parallel is None or parallel == suffix, 'parallel readers differ from complete replay'
                 received += suffix
         if name == 'stop':
-            assert not query(PEER, REQUESTS + rid + '/stop', admin, {})['accepted']
+            with http(PEER, REQUESTS + rid + '/stop', admin, {}, statuses=(403,)):
+                pass  # Admin sessions cannot act on member requests.
             stopped = query(PEER, REQUESTS + 'stop-pending', member, {'ref': ref})
             assert stopped['accepted'] and stopped['phase']=='STOPPING' and stopped['rid'] == rid, rid
             assert not query(FIRST, REQUESTS + rid + '/stop', member, {})['accepted'], rid
@@ -306,7 +307,7 @@ def run(member, admin, key, require_kafka=False, readers32=False):
     case('no usage', 'demo-nousage', 8, 8, 'ESTIMATED', 'NO_USAGE_LIMIT', finish='length')
     case('upstream cut', 'demo-cut', 8, 4, None, 'UPSTREAM_BROKEN', error='upstream_error')
 
-    history = query(PEER, ME + '/requests', member)
+    history = query(PEER, ME + '/requests?includeFixtures=true', member)
     assert [r['rid'] for r in history] == (list(reversed(expected)) + [r['rid'] for r in recent])[:50], \
         'unexpected request history change, keep stream_tester idle'
     truth = [t for t in query(MOCK, '/truth') if t['requestId'] in expected]

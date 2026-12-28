@@ -9,11 +9,16 @@ def main():
     ref=str(uuid.uuid4())
     headers={'Content-Type':'application/json','Authorization':'Bearer '+key,
              'Idempotency-Key':ref,'X-Stream-Ref':ref}
-    body={'model':'demo-chat','stream':True,'max_tokens':32,
+    body={'model':'qwen-flash','stream':True,'max_tokens':96,
           'stream_options':{'include_usage':True},
-          'messages':[{'role':'user','content':'Hello TokenHub'}]}
+          'messages':[{'role':'user','content':'解释一下什么是 SSE'}]}
     conn=HTTPConnection('127.0.0.1',28086,timeout=30)
     try:
+        conn.request('GET','/v1/models',headers={'Authorization':'Bearer '+key})
+        result=conn.getresponse()
+        if result.status!=200 or not any(m['id']==body['model'] and m.get('localSimulation') is True
+                                          for m in json.loads(result.read())['data']):
+            raise SystemExit('This example requires the bundled local simulation.')
         conn.request('POST','/v1/chat/completions',json.dumps(body),headers)
         response=conn.getresponse()
         if response.status!=200:

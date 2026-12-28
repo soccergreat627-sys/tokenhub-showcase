@@ -45,7 +45,9 @@ public class ProductionGuard {
         var endpoints = Binder.get(env).bind("management.endpoints.web.exposure.include", String[].class);
         check(Arrays.equals(endpoints.orElse(new String[0]),new String[]{"health"}),"actuator exposure");
         check(!env.containsProperty("management.server.port"),"management.server.port");
-        check(env.getProperty("tokenhub.demo-test-requests","").isBlank(),"demo archives");
+        check(env.getProperty("tokenhub.demo-test-requests","").isBlank()
+                && env.getProperty("tokenhub.demo.test-requests","").isBlank(),"demo archives");
+        check(!env.getProperty("tokenhub.demo.local-only", Boolean.class, false), "local simulation");
 
         byte[] session = key(env,injected,"TOKENHUB_SESSION_SECRET");
         byte[] provider = key(env,injected,"PROVIDER_MASTER_KEY");

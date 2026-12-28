@@ -30,6 +30,7 @@ public class ApiKeyService {
     private static final String PREFIX = "sk-th-";
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private static final int RANDOM_LENGTH = 32;
+    static final int MAX_ACTIVE_KEYS = 20;
 
     /** Result of creating a key: the entity plus the plaintext, which exists only in this object. */
     public record CreatedKey(ApiKey entity, @com.fasterxml.jackson.annotation.JsonIgnore String plaintext) {
@@ -38,6 +39,7 @@ public class ApiKeyService {
 
     private final ApiKeyMapper apiKeyMapper;
     private final JdbcTemplate db;
+    private final ApiKeyAuthService auth;
     private final SecureRandom random = new SecureRandom();
 
     static String sha256(String input) {
@@ -68,12 +70,15 @@ public class ApiKeyService {
 
     @Transactional
     public CreatedKey create(Long userId, String name, OffsetDateTime expiresAt, boolean requireIdempotency) {
-        // 与禁用操作串行。按数据库的 UTC 毫秒时钟判断，与查价和模型清单保持一致。
-        var rows = db.query("select status,now(3) from users where id=? for share", (rs, i) -> {
+        // 自助创建和管理员签发都先锁住同一成员，防止并发请求一起通过数量检查。
+        var rows = db.query("select status,role,now(3) from users where id=? for update", (rs, i) -> {
+            if (!"MEMBER".equals(rs.getString("role"))) {
+                throw BizException.forbidden("MEMBER_REQUIRED", "只有成员账号可以持有 API Key");
+            }
             if (!"ACTIVE".equals(rs.getString(1))) {
                 throw BizException.conflict("ACCOUNT_DISABLED", "停用的账号不能发放密钥");
             }
-            return rs.getObject(2, LocalDateTime.class);
+            return rs.getObject(3, LocalDateTime.class);
         }, userId);
         if (rows.isEmpty()) throw BizException.notFound("USER_NOT_FOUND", "user " + userId + " not found");
         LocalDateTime expiry = null;
@@ -84,6 +89,13 @@ public class ApiKeyService {
                 throw BizException.badRequest("INVALID_KEY_EXPIRY", "密钥到期时间应晚于当前时间，且年份不能超过 9999");
             }
             expiry = LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
+        }
+        int active = db.queryForObject("""
+                select count(*) from api_keys where user_id=? and status='ACTIVE'
+                and (expires_at is null or expires_at>now(3))
+                """, Integer.class, userId);
+        if (active >= MAX_ACTIVE_KEYS) {
+            throw BizException.conflict("KEY_LIMIT_REACHED", "每位成员最多可持有 " + MAX_ACTIVE_KEYS + " 把有效密钥");
         }
         String plaintext = PREFIX + randomString(RANDOM_LENGTH);
 
@@ -100,6 +112,17 @@ public class ApiKeyService {
         return new CreatedKey(apiKeyMapper.selectById(key.getId()), plaintext);
     }
 
+    @Transactional
+    public void revoke(long userId, long keyId) {
+        var hashes = db.queryForList("select key_hash from api_keys where user_id=? and id=? for update",
+                String.class, userId, keyId);
+        if (hashes.isEmpty()) {
+            throw BizException.notFound("KEY_NOT_FOUND", "没有这把密钥");
+        }
+        db.update("update api_keys set status='DISABLED' where user_id=? and id=?", userId, keyId);
+        auth.forgetHashes(hashes);
+    }
+
     // Time-dependent reads must not reuse MyBatis' transaction-local cached rows after JDBC updates.
     private static final String KEY_LIST = """
             select k.id,k.user_id,k.name,k.key_hint,k.created_at,k.last_used_at,k.require_idempotency,k.expires_at,
@@ -114,7 +137,7 @@ public class ApiKeyService {
 
     public List<ApiKey> activeForUser(long userId) {
         return db.query(KEY_LIST+"""
-                and u.status='ACTIVE' and k.status='ACTIVE'
+                and u.status='ACTIVE' and binary u.role='MEMBER' and k.status='ACTIVE'
                 and (k.expires_at is null or k.expires_at>now(3)) order by k.id
                 """, KEY_ROW, userId);
     }
@@ -126,12 +149,12 @@ public class ApiKeyService {
         }
         var ids = db.queryForList("""
                 select k.id from api_keys k join users u on u.id=k.user_id
-                where k.user_id=? and u.status='ACTIVE' and k.status='ACTIVE'
+                where k.user_id=? and u.status='ACTIVE' and binary u.role='MEMBER' and k.status='ACTIVE'
                 and (k.expires_at is null or k.expires_at>now(3))
                 and (? is null or k.id=cast(? as unsigned)) order by k.id limit 1
                 """, Long.class, userId, selected, selected);
         if (!ids.isEmpty()) return ids.getFirst();
-        throw BizException.forbidden("NO_CALL_KEY","当前账号没有可用的调用密钥，请联系管理员");
+        throw BizException.forbidden("NO_CALL_KEY","请在 API Key 管理中创建或选择一把有效密钥");
     }
 
     /** Internal lookup only. Authorization also requires an active user, active key and expiry check. */

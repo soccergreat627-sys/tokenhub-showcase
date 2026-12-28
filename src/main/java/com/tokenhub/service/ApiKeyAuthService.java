@@ -49,7 +49,7 @@ public class ApiKeyAuthService {
         record Checked(Principal who, LocalDateTime expiresAt) {}
         var rows = db.query("""
                 select k.id,k.user_id,u.role,k.expires_at from api_keys k join users u on u.id=k.user_id
-                where k.key_hash=? and k.status='ACTIVE' and u.status='ACTIVE'
+                where k.key_hash=? and k.status='ACTIVE' and u.status='ACTIVE' and binary u.role='MEMBER'
                   and (k.expires_at is null or k.expires_at>now(3))
                 """, (rs, i) -> new Checked(
                         new Principal(rs.getLong("user_id"), rs.getString("role"), rs.getLong("id"), hash),
@@ -64,6 +64,10 @@ public class ApiKeyAuthService {
     public void forget(Long userId) {
         List<String> hashes = apiKeyMapper.selectList(new LambdaQueryWrapper<ApiKey>().eq(ApiKey::getUserId, userId))
                 .stream().map(ApiKey::getKeyHash).toList();
+        forgetHashes(hashes);
+    }
+
+    void forgetHashes(List<String> hashes) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

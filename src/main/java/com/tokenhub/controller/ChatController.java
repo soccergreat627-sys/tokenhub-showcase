@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.HandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -59,7 +60,8 @@ public class ChatController {
     public Map<String, Object> models() {
         List<Map<String, Object>> data = catalog.listAvailable().stream()
                 .map(m -> Map.<String, Object>of("id", m.name(), "object", "model", "owned_by", "tokenhub",
-                        "supportsStreaming", m.supportsStreaming(), "maxOutputTokens", m.maxOutputTokens()))
+                        "supportsStreaming", m.supportsStreaming(), "maxOutputTokens", m.maxOutputTokens(),
+                        "localSimulation", m.localSimulation()))
                 .toList();
         return Map.of("object", "list", "data", data);
     }
@@ -74,6 +76,11 @@ public class ChatController {
             if (java.util.Collections.list(http.getHeaders(name)).size()>1) bad("duplicate "+name);
         }
         validate(body, idempotencyKey);                                        // 2. 只接受今天能做的
+        // 控制台每次发送都会生成幂等键。按 Spring 匹配到的路由判断，SDK 仍遵循密钥策略。
+        if ("/api/me/chat/completions".equals(http.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))
+                && (idempotencyKey == null || idempotencyKey.isBlank())) {
+            bad("console requests require Idempotency-Key");
+        }
         var quote=invocation.quote(body.get("model").asString(),me.keyId(),me.userId(),me.credentialHash());
         if(quote.requiresIdempotency() && (idempotencyKey==null || idempotencyKey.isBlank()))
             bad("this key requires Idempotency-Key");

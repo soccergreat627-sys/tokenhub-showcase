@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
  *
  * Usage is a pure function of the input, so tests can assert exact amounts:
  *   prompt_tokens     = ceil(UTF-8 bytes of all message contents / 4)
- *   completion_tokens = 20 + (hash(contents) mod 201), capped by max_tokens
+ *   completion_tokens = local sample length or 20 + (hash(contents) mod 201), capped by max_tokens
  */
 @RestController
 public class ChatController {
@@ -63,6 +63,7 @@ public class ChatController {
     @GetMapping("/v1/models")
     public Map<String, Object> models() {
         return Map.of("object", "list", "data", List.of(
+                model(LocalSample.GLM), model(LocalSample.QWEN), model(LocalSample.SPARK),
                 model("mock-small"), model("mock-500"), model("mock-429"), model("mock-401"), model("mock-400"),
                 model("mock-timeout"), model("mock-headers-only"),
                 model("mock-cut"), model("mock-stall"), model("mock-mute"), model("mock-error"), model("mock-nousage"), model("mock-openai")));
@@ -97,13 +98,14 @@ public class ChatController {
         }
 
         int promptTokens = Math.ceilDiv(contents.getBytes(StandardCharsets.UTF_8).length, 4);
-        int natural = 20 + Math.floorMod(contents.hashCode(), 201);
+        List<String> sample = LocalSample.answer(model, messages);
+        int natural = sample.isEmpty() ? 20 + Math.floorMod(contents.hashCode(), 201) : sample.size();
         int completionTokens = maxTokens == null ? natural : Math.min(natural, Math.max(maxTokens, 0));
         String finish = completionTokens < natural ? "length" : "stop";
 
         if (Boolean.TRUE.equals(body.get("stream"))) {
             boolean includeUsage = body.get("stream_options") instanceof Map<?, ?> o && Boolean.TRUE.equals(o.get("include_usage"));
-            streamingAnswer.send(model, promptTokens, completionTokens, finish, includeUsage, httpRequest, httpResponse);
+            streamingAnswer.send(model, sample, promptTokens, completionTokens, finish, includeUsage, httpRequest, httpResponse);
             return null;                                          // everything has been written already
         }
 
@@ -122,7 +124,9 @@ public class ChatController {
 
         Map<String, Object> message = new LinkedHashMap<>();
         message.put("role", "assistant");
-        message.put("content", "mock reply of " + completionTokens + " tokens to: " + contents.substring(0, Math.min(40, contents.length())));
+        message.put("content", sample.isEmpty()
+                ? "mock reply of " + completionTokens + " tokens to: " + contents.substring(0, Math.min(40, contents.length()))
+                : String.join("", sample.subList(0, completionTokens)));
         Map<String, Object> choice = new LinkedHashMap<>();
         choice.put("index", 0);
         choice.put("message", message);

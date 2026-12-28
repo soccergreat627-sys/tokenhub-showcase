@@ -16,8 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -74,12 +78,80 @@ class ApiKeyAuthInterceptorTest {
     }
 
     @Test
-    void adminKeyCannotOpenConsole() throws Exception {
+    void administratorCanOnlyManageKeysForMembers() throws Exception {
         User admin = userService.create("lee_" + System.nanoTime(), "ADMIN");
-        String key = apiKeyService.create(admin.getId(), "k").plaintext();
+        User other = userService.create("manager_" + System.nanoTime(), "ADMIN");
+        String bearer = "Bearer " + login(admin);
+        for (String path : new String[]{"/api/me/keys", "/api/admin/users/" + admin.getId() + "/keys",
+                "/api/admin/users/" + other.getId() + "/keys"}) {
+            mvc.perform(post(path).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"forbidden\"}"))
+                    .andExpect(status().isForbidden());
+        }
+        assertThat(apiKeyService.listByUser(admin.getId())).isEmpty();
+        assertThat(apiKeyService.listByUser(other.getId())).isEmpty();
+        mvc.perform(get("/api/me/keys").header("Authorization", bearer)).andExpect(status().isForbidden());
+        mvc.perform(get(URI.create("/api/%6de/wallet")).header("Authorization", bearer)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/me/chat/completions").header("Authorization", bearer))
+                .andExpect(status().isForbidden());
+    }
 
-        mvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + key))
+    @Test
+    void legacyAdminKeyCannotOpenConsoleOrCallSdkEvenWithCachedMemberRole(
+            @Autowired org.springframework.jdbc.core.JdbcTemplate db) throws Exception {
+        User user = userService.create("legacy_" + System.nanoTime(), "MEMBER");
+        var key = apiKeyService.create(user.getId(), "legacy");
+        String bearer = "Bearer " + key.plaintext();
+        mvc.perform(get("/v1/models").header("Authorization", bearer)).andExpect(status().isOk());
+        db.update("update users set role='ADMIN' where id=?", user.getId());
+        assertThat(apiKeyService.activeForUser(user.getId())).isEmpty();
+        mvc.perform(get("/api/admin/users").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/v1/models").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/v1/chat/completions").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"model":"missing","messages":[{"role":"user","content":"hi"}]}
+                                """))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void membersCanCreateAndRevokeOnlyTheirOwnKeys() throws Exception {
+        var member = userService.create("owner_" + System.nanoTime(), "MEMBER");
+        var other = userService.create("separate_" + System.nanoTime(), "MEMBER");
+        var foreign = apiKeyService.create(other.getId(), "private");
+        String bearer = "Bearer " + login(member);
+        String path = "/api/me/keys";
+        for (String name : new String[]{"desktop", "ci"}) {
+            mvc.perform(post(path).header("Authorization", bearer).param("userId", other.getId().toString())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"name":"%s","requireIdempotency":true,"expiresAt":"2099-01-01T00:00:00Z"}
+                                    """.formatted(name)))
+                    .andExpect(status().isCreated()).andExpect(header().string("Cache-Control", "no-store"))
+                    .andExpect(jsonPath("$.key").isString()).andExpect(jsonPath("$.keyHash").doesNotExist())
+                    .andExpect(jsonPath("$.requireIdempotency").value(true));
+        }
+        var mine = apiKeyService.listByUser(member.getId());
+        assertThat(mine).hasSize(2);
+        assertThat(apiKeyService.listByUser(other.getId())).hasSize(1);
+        mvc.perform(delete(path + "/" + foreign.entity().getId()).header("Authorization", bearer))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("KEY_NOT_FOUND"));
+        mvc.perform(get("/v1/models").header("Authorization", "Bearer " + foreign.plaintext()))
+                .andExpect(status().isOk());
+        mvc.perform(delete(path + "/" + mine.getFirst().getId()).header("Authorization", bearer))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(path).header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].status").value("DISABLED"))
+                .andExpect(jsonPath("$[1].status").value("ACTIVE"))
+                .andExpect(jsonPath("$[1].name").value("ci"))
+                .andExpect(jsonPath("$[1].keyHint").isString())
+                .andExpect(jsonPath("$[1].key").doesNotExist())
+                .andExpect(jsonPath("$[1].keyHash").doesNotExist());
+        mvc.perform(post("/api/me/chat/completions").header("Authorization", bearer)
+                        .header("X-Console-Key-Id", mine.getFirst().getId()))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -130,14 +202,15 @@ class ApiKeyAuthInterceptorTest {
     @Test
     void pastExpiryNeverCreatesAKey() throws Exception {
         var admin = userService.create("issuer_" + System.nanoTime(), "ADMIN");
+        var member = userService.create("recipient_" + System.nanoTime(), "MEMBER");
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .post("/api/admin/users/" + admin.getId() + "/keys")
+                .post("/api/admin/users/" + member.getId() + "/keys")
                 .header("Authorization", "Bearer " + login(admin)).contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"name":"bad","expiresAt":"2001-01-01T00:00:00Z"}
                         """))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_KEY_EXPIRY"));
-        org.assertj.core.api.Assertions.assertThat(apiKeyService.listByUser(admin.getId())).isEmpty();
+        assertThat(apiKeyService.listByUser(member.getId())).isEmpty();
     }
 
     @Test
@@ -197,9 +270,7 @@ class ApiKeyAuthInterceptorTest {
     void anAdminCannotShutHimselfOut() throws Exception {
         User admin = userService.create("lee_" + System.nanoTime(), "ADMIN");
         User another = userService.create("ann_" + System.nanoTime(), "ADMIN");
-        String key = apiKeyService.create(admin.getId(), "k").plaintext();
-
-        key = login(admin);
+        String key = login(admin);
         disable(admin, key).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CANNOT_CHANGE_YOURSELF"));
         disable(another, key).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DISABLED"));
         mvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + key)).andExpect(status().isOk());   // 他自己还进得来

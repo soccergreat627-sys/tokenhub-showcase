@@ -87,7 +87,9 @@ class PaymentIntegrationTest {
         mvc.perform(post(path).header("Authorization",buyer).contentType("application/json")
                 .content("{\"product\":\"CREDIT_10\",\"idempotencyKey\":\"cart\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orderId").value(id));
-        mvc.perform(get(path+"/"+id).header("Authorization",operator)).andExpect(status().isNotFound());
+        mvc.perform(get(path+"/"+id).header("Authorization",operator)).andExpect(status().isForbidden());
+        String other=login(users.create("other_"+Ulid.next(),"MEMBER"));
+        mvc.perform(get(path+"/"+id).header("Authorization",other)).andExpect(status().isNotFound());
         mvc.perform(post(callback).contentType("application/json").content(body)).andExpect(status().isUnauthorized());
         mvc.perform(post(callback).header("Authorization",buyer).contentType("application/json").content(body))
                 .andExpect(status().isForbidden());

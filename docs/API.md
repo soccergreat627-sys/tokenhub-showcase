@@ -4,6 +4,12 @@
 
 下列示例使用本机展示版。外部调用使用成员 API Key，管理控制台使用密码登录得到的会话。首次演示生成的成员密钥保存在 `deploy/runtime/member.key`，属于本机私密文件。下面的 Python 示例没有第三方依赖。
 
+## 账号与调用凭据
+
+- 成员在「API Key 管理」中自助创建和停用密钥，或由管理员从「成员与额度」代为签发。每人最多 20 把有效密钥。只有签发时显示完整密钥，列表仅提供掩码。请为不同应用分别签发。
+- 网页使用登录会话，按所选密钥的编号提交调用。服务端重新核对密钥所属成员、状态、有效期和防重要求。管理员会话不能访问个人调用接口，管理账号不能持有可调用模型的密钥。
+- 站内「API 文档」可切换 cURL、Python 和 JavaScript。调用台每次主动发送自动生成 UUID，流式重连只补读原请求。外部 SDK 按密钥策略提交幂等键。重复提交同一密钥下已受理的调用会被拦截，幂等键不能代替鉴权。
+
 ## 完成一次文本调用
 
 从仓库根目录运行以下代码，或运行 [流式客户端](../scripts/example.py)。
@@ -21,7 +27,7 @@ headers = {
     "Idempotency-Key": str(uuid.uuid4()),
 }
 body = {
-    "model": "demo-chat",
+    "model": "qwen-flash",
     "messages": [{"role": "user", "content": "Hello TokenHub"}],
     "max_tokens": 32,
     "stream": False,

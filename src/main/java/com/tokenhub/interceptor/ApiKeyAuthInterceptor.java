@@ -56,6 +56,9 @@ public class ApiKeyAuthInterceptor implements HandlerInterceptor {
         if (endpoint.startsWith("/api/admin/") && !"ADMIN".equals(me.role())) {
             throw BizException.forbidden("FORBIDDEN", "admin role required");
         }
+        if (endpoint.startsWith("/api/me/") && !"MEMBER".equals(me.role())) {
+            throw BizException.forbidden("FORBIDDEN", "请使用成员账号访问个人控制台");
+        }
 
         if (playground) {
             if (java.util.Collections.list(request.getHeaders("X-Console-Key-Id")).size() > 1)

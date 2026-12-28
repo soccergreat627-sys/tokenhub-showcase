@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.tokenhub.common.AuthContext;
 import com.tokenhub.common.BizException;
 import com.tokenhub.common.Principal;
+import com.tokenhub.config.DemoMode;
 import com.tokenhub.entity.LlmModel;
 import com.tokenhub.entity.ModelPricing;
 import com.tokenhub.entity.ModelRoute;
@@ -32,6 +33,7 @@ public class ModelCatalogService {
     private final UpstreamProviderMapper providerMapper;
     private final ProviderCooldown cooldown;
     private final ProviderSecrets secrets;
+    private final DemoMode mode;
     private final com.tokenhub.upstream.ProcurementLimits limits;
 
     // ---------- 成员侧：调用时用 ----------
@@ -67,21 +69,34 @@ public class ModelCatalogService {
 
     /** 可售模型至少有一个启用中的路由与上游，且已有当前生效的价格。 */
     public List<LlmModel> listSellable() {
-        return List.copyOf(modelMapper.available(limits.enabled()));
+        return List.copyOf(visibleModels());
     }
 
-    public record AvailableModel(Long id, String name, int maxOutputTokens, boolean supportsStreaming) {}
+    private List<LlmModelMapper.CatalogEntry> visibleModels() {
+        return modelMapper.available(limits.enabled(), mode.localOnly()).stream()
+                .filter(m -> !mode.fixtureModel(m.getName())).toList();
+    }
+
+    public record AvailableModel(Long id, String name, int maxOutputTokens,
+                                 boolean supportsStreaming, boolean localSimulation) {}
+
+    public boolean available(ModelRoute route, UpstreamProvider provider, boolean streaming) {
+        return provider != null && "ACTIVE".equals(provider.getStatus()) && "ACTIVE".equals(route.getStatus())
+                && mode.permits(provider.getBaseUrl())
+                && (!streaming || !"UNSUPPORTED".equals(provider.getCancellationMode()))
+                && limits.eligible(new com.tokenhub.upstream.RouteSelector.Selected(route,provider), streaming);
+    }
 
     public List<AvailableModel> listAvailable() {
-        return modelMapper.available(limits.enabled()).stream().map(m -> new AvailableModel(m.getId(), m.getName(),
-                m.getMaxOutputTokens(), m.isSupportsStreaming())).toList();
+        return visibleModels().stream().map(m -> new AvailableModel(m.getId(), m.getName(),
+                m.getMaxOutputTokens(), m.isSupportsStreaming(), m.isLocalSimulation())).toList();
     }
 
     /** 管理端只需名称、状态与流式策略，不把上游密钥装入展示用快照。 */
     public java.util.Map<Long,UpstreamProvider> providerSummaries() {
         return providerMapper.selectList(new LambdaQueryWrapper<UpstreamProvider>()
                         .select(UpstreamProvider::getId, UpstreamProvider::getName, UpstreamProvider::getStatus,
-                                UpstreamProvider::getCancellationMode))
+                                UpstreamProvider::getCancellationMode, UpstreamProvider::getBaseUrl))
                 .stream().collect(java.util.stream.Collectors.toMap(UpstreamProvider::getId,p->p));
     }
 
@@ -135,6 +150,7 @@ public class ModelCatalogService {
         UpstreamProvider provider = new UpstreamProvider();
         provider.setName(name);
         provider.setBaseUrl(baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl);
+        mode.checkProvider(provider.getBaseUrl(), apiKey);
         provider.setApiKey(secrets.seal(apiKey));
         provider.setStatus("ACTIVE");
         try {
@@ -149,9 +165,7 @@ public class ModelCatalogService {
     public UpstreamProvider setStreamPolicy(long id, String cancellation, String meter) {
         UpstreamProvider provider = providerMapper.selectById(id);
         if (provider == null) throw BizException.notFound("PROVIDER_NOT_FOUND", "找不到上游");
-        if ("MOCK_UTF8".equals(meter) && !List.of("http://localhost:9001/v1", "http://127.0.0.1:9001/v1",
-                "http://localhost:19001/v1", "http://127.0.0.1:19001/v1")
-                .contains(provider.getBaseUrl())) {
+        if ("MOCK_UTF8".equals(meter) && !DemoMode.simulated(provider.getBaseUrl())) {
             throw BizException.badRequest("BAD_METER", "演示计量规则仅限本机模拟上游");
         }
         providerMapper.setStreamPolicy(id, cancellation, meter);
@@ -159,7 +173,11 @@ public class ModelCatalogService {
     }
 
     public List<UpstreamProvider> listProviders() {
-        return providerMapper.selectList(new LambdaQueryWrapper<UpstreamProvider>().orderByAsc(UpstreamProvider::getId));
+        return providerMapper.selectList(new LambdaQueryWrapper<UpstreamProvider>()
+                .select(UpstreamProvider::getId, UpstreamProvider::getName, UpstreamProvider::getBaseUrl,
+                        UpstreamProvider::getStatus, UpstreamProvider::getInputMeter, UpstreamProvider::getCancellationMode,
+                        UpstreamProvider::getCreatedAt)
+                .orderByAsc(UpstreamProvider::getId));
     }
 
     @Transactional
@@ -202,10 +220,17 @@ public class ModelCatalogService {
     @Transactional
     public ModelRoute addRoute(Long modelId, Long providerId, String upstreamModel, Integer priority,
                                BigDecimal costInputPerMillion, BigDecimal costOutputPerMillion) {
-        requireModel(modelId);
-        if (providerMapper.selectById(providerId) == null) {
+        // Serialize concurrent first routes so two admins cannot create a mixed failover chain.
+        if (modelMapper.lockForRoutes(modelId) == null)
+            throw BizException.notFound("MODEL_NOT_FOUND", "model not found: " + modelId);
+        UpstreamProvider provider = providerMapper.selectById(providerId);
+        if (provider == null) {
             throw BizException.notFound("PROVIDER_NOT_FOUND", "provider not found: " + providerId);
         }
+        mode.checkProvider(provider.getBaseUrl(), null);
+        boolean simulated = DemoMode.simulated(provider.getBaseUrl());
+        if (routeMapper.providerUrls(modelId).stream().anyMatch(url -> simulated != DemoMode.simulated(url)))
+            throw BizException.badRequest("MIXED_ROUTES", "同一个模型不能混用本地模拟和真实渠道");
         if ((costInputPerMillion == null) != (costOutputPerMillion == null))
             throw BizException.badRequest("INCOMPLETE_COST", "采购输入价与输出价需要同时填写或同时留空");
         if (costInputPerMillion != null && (invalidPrice(costInputPerMillion) || invalidPrice(costOutputPerMillion)))

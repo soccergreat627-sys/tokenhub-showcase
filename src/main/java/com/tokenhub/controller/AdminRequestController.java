@@ -19,8 +19,9 @@ public class AdminRequestController {
     @GetMapping
     public RequestQueryService.Page list(@RequestParam(required = false) String state,
                                          @RequestParam(required = false) Long cursor,
-                                         @RequestParam(defaultValue = "50") int size) {
-        return queries.list(state == null || state.isBlank() ? null : state, cursor, Math.clamp(size, 1, 100));
+                                         @RequestParam(defaultValue = "50") int size,
+                                         @RequestParam(defaultValue = "false") boolean includeFixtures) {
+        return queries.list(state == null || state.isBlank() ? null : state, cursor, Math.clamp(size, 1, 100), includeFixtures);
     }
 
     @GetMapping("/{requestId}")

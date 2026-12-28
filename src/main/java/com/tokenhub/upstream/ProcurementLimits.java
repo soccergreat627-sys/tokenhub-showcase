@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 每次尝试在发 HTTP 之前，按冻结进价、输入字节和允许的最大输出占用 UTC 当日预算。
@@ -176,7 +177,7 @@ public class ProcurementLimits {
         }
     }
 
-    boolean eligible(RouteSelector.Selected selected, boolean stream) {
+    public boolean eligible(RouteSelector.Selected selected, boolean stream) {
         return !enabled || (selected.route().getCostInputPerMillion() != null &&
                 selected.route().getCostOutputPerMillion() != null &&
                 (!stream || "DISCONNECT".equals(selected.provider().getCancellationMode())));
@@ -194,6 +195,13 @@ public class ProcurementLimits {
     }
 
     public Map<String,Object> status() {
+        return status(Set.of());
+    }
+
+    public Map<String,Object> status(Set<String> hiddenProviders) {
+        String excluded = hiddenProviders.isEmpty() ? ""
+                : " and provider_id not in (select id from providers where name in (:hidden))";
+        var query = new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db);
         var state = new java.util.LinkedHashMap<String,Object>(Map.of("enabled", enabled, "dailyPerProvider", daily.toPlainString(),
                 "perAttempt", perAttempt.toPlainString(),
                 "localStops", count("tokenhub.stream.stop.interrupted","local"),
@@ -202,11 +210,11 @@ public class ProcurementLimits {
                 "notificationErrors", count("tokenhub.stream.stop.hint.errors",null),
                 "sweepErrors", count("tokenhub.stream.stop.sweep.errors",null),
                 "overloaded", count("tokenhub.admission.rejected",null),
-                "days", db.queryForList("""
+                "days", query.queryForList("""
                 select provider_id providerId, budget_day budgetDay, cast(sum(daily_cap) as char) dailyCap,
                        cast(sum(committed) as char) committed, cast(sum(daily_cap-committed) as char) available
-                from procurement_days where budget_day=utc_date() group by provider_id,budget_day order by provider_id
-                """)));
+                from procurement_days where budget_day=utc_date()
+                """ + excluded + " group by provider_id,budget_day order by provider_id", Map.of("hidden",hiddenProviders))));
         state.put("glmRisk",glmRisk.snapshot());
         return state;
     }

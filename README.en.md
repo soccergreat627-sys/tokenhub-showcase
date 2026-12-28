@@ -8,7 +8,11 @@ A Java gateway for text generation with per-member budgets, resumable SSE delive
 
 [Download source](https://github.com/soccergreat627-sys/tokenhub-showcase/archive/refs/heads/main.zip) · [Screenshots](docs/GALLERY.md) · [API](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Results](docs/RESULTS.md)
 
-![Member call history](docs/assets/history.png)
+![Member playground](docs/assets/playground.png)
+
+Members create or revoke their own keys. Administrators can issue keys to members, but cannot use model endpoints. The console generates a fresh idempotency key on submission and resumes an interrupted stream without another generation request. The built-in API guide includes cURL, Python and JavaScript examples.
+
+The local launcher maps GLM, Qwen and Spark presets to offline samples. The [production profile guide](docs/PROVIDERS.md) describes how to configure separate HTTPS providers and real pricing. The configuration smoke test uses disposable credentials and does not contact these providers.
 
 ## Run locally
 

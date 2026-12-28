@@ -51,7 +51,7 @@ public class StreamingAnswer {
     }
 
     /** Returns when the stream is over, whichever way it ended. */
-    public void send(String model, int promptTokens, int completionTokens, String finish, boolean includeUsage,
+    public void send(String model, List<String> sample, int promptTokens, int completionTokens, String finish, boolean includeUsage,
                      HttpServletRequest request, HttpServletResponse response) throws IOException, InterruptedException {
         // The pieces of one answer are all alike, only "choices" changes, and "usage" at the very end.
         Map<String, Object> piece = new LinkedHashMap<>();
@@ -93,7 +93,8 @@ public class StreamingAnswer {
                 clock += PACE_MILLIS;
                 waitUntil(clock, request);
                 boolean theEnd = sent + 1 == completionTokens && finish.equals("stop");
-                piece.put("choices", choices(null, theEnd ? "（完）" : WORDS[sent % WORDS.length], null));
+                String word = sample.isEmpty() ? (theEnd ? "（完）" : WORDS[sent % WORDS.length]) : sample.get(sent);
+                piece.put("choices", choices(null, word, null));
                 write(response, json.writeValueAsString(piece));
                 sent++;
             }

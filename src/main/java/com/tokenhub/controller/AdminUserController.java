@@ -26,6 +26,7 @@ public class AdminUserController {
 
     private final UserService userService;
     private final WalletService walletService;
+    private final com.tokenhub.config.DemoMode mode;
 
     @PostMapping  // 创建用户信息
     public ResponseEntity<UserResponse> create(@Valid @RequestBody CreateUserRequest req){
@@ -35,8 +36,9 @@ public class AdminUserController {
     }
 
     @GetMapping // 返回所有用户的信息
-    public List<UserResponse> list(){
-        List<User> users = userService.list();
+    public List<UserResponse> list(@RequestParam(defaultValue = "false") boolean includeFixtures){
+        List<User> users = userService.list().stream()
+                .filter(u -> includeFixtures || !mode.fixtureUser(u.getUsername())).toList();
         List<Long> idList = users.stream().map(User::getId).toList();
         Map<Long, Wallet> wallets = walletService.getByUserIds(idList);
         return users.stream().map(u -> UserResponse.from(u, wallets.get(u.getId()))).toList();

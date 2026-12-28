@@ -18,10 +18,12 @@ public class OperationsController {
     private final ObjectProvider<RecoveryJob> job;
 
     private final com.tokenhub.upstream.ProcurementLimits procurement;
+    private final com.tokenhub.config.DemoMode demo;
 
     @GetMapping("/procurement")
-    public Map<String,Object> procurement() {
-        return procurement.status();
+    public Map<String,Object> procurement(@RequestParam(defaultValue = "false") boolean includeFixtures) {
+        return procurement.status(demo.localOnly() && !includeFixtures
+                ? com.tokenhub.config.DemoMode.FIXTURE_PROVIDERS : Set.of());
     }
 
     @GetMapping("/recovery")

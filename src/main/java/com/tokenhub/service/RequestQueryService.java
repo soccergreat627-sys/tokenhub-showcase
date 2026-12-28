@@ -2,6 +2,7 @@ package com.tokenhub.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.tokenhub.common.BizException;
+import com.tokenhub.config.DemoMode;
 import com.tokenhub.entity.LedgerEntry;
 import com.tokenhub.entity.LlmModel;
 import com.tokenhub.entity.RequestTicket;
@@ -44,6 +45,7 @@ public class RequestQueryService {
     private final LlmModelMapper modelMapper;
     private final UpstreamProviderMapper providerMapper;
     private final UsageHistory usage;
+    private final DemoMode demo;
 
     public record Row(Long id, String requestId, Long userId, String username, String model, String state, String stateReason,
                       String hold, String charged, int attempts, OffsetDateTime createdAt, OffsetDateTime finishedAt,
@@ -67,10 +69,25 @@ public class RequestQueryService {
 
     /** 新的在前，游标是上一页最后一张单的 id。 */
     public Page list(String state, Long cursor, int size) {
+        return list(state,cursor,size,false);
+    }
+
+    public Page list(String state, Long cursor, int size, boolean includeFixtures) {
         if (state != null && !STATES.contains(state)) {
             throw BizException.badRequest("INVALID_STATE", "state must be one of " + STATES);
         }
-        List<RequestTicket> tickets = ticketMapper.selectList(new LambdaQueryWrapper<RequestTicket>()
+        var where = new LambdaQueryWrapper<RequestTicket>();
+        if (!includeFixtures && demo.localOnly()) {
+            var tester = userMapper.selectOne(new LambdaQueryWrapper<User>().select(User::getId)
+                    .eq(User::getUsername, DemoMode.TEST_USER));
+            if (tester != null) where.ne(RequestTicket::getUserId, tester.getId());
+            var fixtures = modelMapper.selectList(new LambdaQueryWrapper<LlmModel>().select(LlmModel::getId)
+                    .in(LlmModel::getName, DemoMode.FIXTURE_MODELS)).stream().map(LlmModel::getId).toList();
+            if (!fixtures.isEmpty()) where.and(w -> w.isNull(RequestTicket::getModelId)
+                    .or().notIn(RequestTicket::getModelId, fixtures));
+            if (!demo.archived().isEmpty()) where.notIn(RequestTicket::getRequestId, demo.archived());
+        }
+        List<RequestTicket> tickets = ticketMapper.selectList(where
                 .eq(state != null, RequestTicket::getState, state)
                 .lt(cursor != null, RequestTicket::getId, cursor)
                 .orderByDesc(RequestTicket::getId)

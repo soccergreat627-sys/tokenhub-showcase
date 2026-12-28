@@ -1,8 +1,9 @@
 package com.tokenhub.service;
 
 import com.tokenhub.common.BizException;
+import com.tokenhub.config.DemoMode;
 import com.tokenhub.entity.RequestTicket;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -20,11 +21,16 @@ import java.util.*;
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class UsageHistory {
     private final NamedParameterJdbcTemplate db;
-    private final Set<String> archived;
+    private final DemoMode demo;
 
-    public UsageHistory(JdbcTemplate jdbc, @Value("${tokenhub.demo.test-requests:}") Set<String> archived) {
+    @Autowired
+    public UsageHistory(JdbcTemplate jdbc, DemoMode demo) {
         this.db = new NamedParameterJdbcTemplate(jdbc);
-        this.archived = archived;
+        this.demo = demo;
+    }
+
+    UsageHistory(JdbcTemplate jdbc, Set<String> archived) {
+        this(jdbc, new DemoMode(false, archived));
     }
 
     public record Page(List<Map<String,Object>> items, Map<String,Object> summary, String nextCursor) {}
@@ -137,9 +143,8 @@ public class UsageHistory {
             if (!Set.of("q","state","billing","source","mode","from","until","scope","cursor","size","export","model","key").contains(param)
                     && !(admin && "username".equals(param))) throw invalid("不支持的筛选条件");
         }
-        String archive = archived.isEmpty() ? "false" : "r.request_id in (:archived)";
-        if (!archived.isEmpty()) args.put("archived", archived);
-        String scope = option(filters, "scope", "all", "normal", "archive");
+        String archive = demo.archiveSql(args);
+        String scope = option(filters, "scope", demo.localOnly() ? "normal" : "all", "normal", "archive", "all");
         if (!scope.equals("all")) where.append(scope.equals("normal") ? " and not (" : " and (").append(archive).append(")");
         String state = option(filters,"state","","RESERVED","IN_FLIGHT","SUCCEEDED","FAILED");
         if (!state.isEmpty()) {
@@ -193,18 +198,21 @@ public class UsageHistory {
         }
         args.put("limit", size+1);
         String columns = admin ? COLUMNS + ",u.username,(select count(*) from upstream_attempts t where t.request_id=r.request_id) attempts " : COLUMNS;
-        var rows=db.queryForList("select "+columns+FROM+where+" order by r.id desc limit :limit",args);
+        var rows=db.queryForList("select "+columns+", if("+archive+",1,0) fixture "+FROM+where+" order by r.id desc limit :limit",args);
         String next = null;
         if (rows.size()>size) {
             rows.removeLast();
             next=(String)rows.getLast().get("rid");
         }
-        rows.forEach(row -> row.put("testRun",archived.contains(row.get("rid"))));
+        rows.forEach(UsageHistory::markFixture);
         return new Page(rows,summary,next);
     }
 
     public Map<String,Object> receipt(long owner,String rid) {
-        var rows=db.queryForList("select " + COLUMNS + """
+        Map<String,Object> args = new HashMap<>();
+        args.put("rid", rid);
+        args.put("owner", owner);
+        var rows=db.queryForList("select " + COLUMNS + ", if(" + demo.archiveSql(args) + ",1,0) fixture " + """
               ,cast(w.balance as char) balance,cast(w.reserved as char) reserved,
                cast(w.balance-w.reserved as char) available,
                cast(p.input_per_million as char) inputPrice,cast(p.output_per_million as char) outputPrice,
@@ -213,11 +221,15 @@ public class UsageHistory {
               join user_wallets w on w.user_id=r.user_id
               left join model_pricing p on p.id=r.pricing_id and p.model_id=r.model_id
              where r.request_id=:rid and r.user_id=:owner
-            """,Map.of("rid",rid,"owner",owner));
+            """,args);
         if (rows.isEmpty()) throw BizException.notFound("REQUEST_NOT_FOUND","没有这张请求单");
         var row=rows.getFirst();
-        row.put("testRun",archived.contains(row.get("rid")));
+        markFixture(row);
         return row;
+    }
+
+    private static void markFixture(Map<String,Object> row) {
+        row.put("testRun", ((Number) row.remove("fixture")).intValue() != 0);
     }
 
     private static BizException invalid(String message) {

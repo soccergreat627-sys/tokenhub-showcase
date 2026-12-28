@@ -10,7 +10,7 @@ public interface ApiKeyMapper extends BaseMapper<ApiKey> {
     @Update("""
             update api_keys k join users u on k.user_id=u.id set k.last_used_at = now(3)
             where k.id=#{id} and k.key_hash=#{hash} and k.status='ACTIVE' and u.status='ACTIVE'
-              and (k.expires_at is null or k.expires_at>now(3))
+              and binary u.role='MEMBER' and (k.expires_at is null or k.expires_at>now(3))
             """)
     int touchLastUsed(@Param("id") Long id, @Param("hash") String hash);
 

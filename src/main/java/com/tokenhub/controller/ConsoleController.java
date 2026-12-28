@@ -2,7 +2,8 @@ package com.tokenhub.controller;
 
 import com.tokenhub.common.AuthContext;
 import com.tokenhub.common.BizException;
-import com.tokenhub.service.ApiKeyAuthService;
+import com.tokenhub.config.DemoMode;
+import com.tokenhub.service.ApiKeyService;
 import com.tokenhub.service.ProviderSecrets;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -16,8 +17,9 @@ import java.util.*;
 @RequiredArgsConstructor
 public class ConsoleController {
     private final JdbcTemplate db;
-    private final ApiKeyAuthService auth;
+    private final ApiKeyService keys;
     private final ProviderSecrets secrets;
+    private final DemoMode mode;
     private final com.tokenhub.stream.StreamStops stops;
 
     private final com.tokenhub.service.UsageHistory usage;
@@ -42,35 +44,41 @@ public class ConsoleController {
     @GetMapping("/api/admin/overview")
     @Transactional(readOnly=true)
     public Map<String,Object> overview() {
-        var totals=db.queryForMap("""
+        var query = new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db);
+        Map<String,Object> params = new HashMap<>();
+        String daily = " from requests r where r.created_at>=now(3)-interval 24 hour and not " + mode.archiveSql(params);
+        params.put("localOnly", mode.localOnly());
+        params.put("fixtureUser", DemoMode.TEST_USER);
+        params.put("fixtureModels", DemoMode.FIXTURE_MODELS);
+        params.put("fixtureProviders", DemoMode.FIXTURE_PROVIDERS);
+        var totals=query.queryForMap("""
             select count(*) requests,coalesce(sum(state='SUCCEEDED' and (state_reason is null or state_reason in ('NO_USAGE','OUTPUT_LIMIT','NO_USAGE_LIMIT'))),0) completed,
                    coalesce(sum(state='SUCCEEDED'),0) succeeded,
                    coalesce(sum(state='FAILED'),0) failed,coalesce(sum(is_stream),0) streams,
                    coalesce(sum(usage_source='ESTIMATED'),0) estimated,
-                   (select count(*) from users where status='ACTIVE') users,
-                   (select count(*) from providers where status='ACTIVE') providers,
-                   (select count(*) from models where status='ACTIVE') models,
+                   (select count(*) from users where status='ACTIVE' and (not :localOnly or username<>:fixtureUser)) users,
+                   (select count(*) from providers where status='ACTIVE' and (not :localOnly or name not in (:fixtureProviders))) providers,
+                   (select count(*) from models where status='ACTIVE' and (not :localOnly or name not in (:fixtureModels))) models,
                    (select count(*) from pack_orders where credited_at is null) pending,
                    (select count(*) from gateway_instances where expires_at>now(3)) leased
-            from requests where created_at>=now(3)-interval 24 hour
-            """);
-        totals.put("hours",db.queryForList("""
+            """ + daily, params);
+        totals.put("hours",query.queryForList("""
             select timestampdiff(hour,created_at,now(3)) ago,count(*) total,sum(state='FAILED') failed
-            from requests where created_at>=now(3)-interval 24 hour group by ago
-            """));
-        totals.put("recent",db.queryForList("""
+            """ + daily + " group by ago", params));
+        totals.put("recent",query.queryForList("""
             select r.request_id rid,m.name model,r.state,r.state_reason reason,r.delivered_tokens delivered,r.usage_source source,r.is_stream stream,
                 concat(date_format(r.settle_by,'%Y-%m-%dT%H:%i:%s.'),left(date_format(r.settle_by,'%f'),3),'Z') settleBy,
                 timestampdiff(microsecond,r.created_at,r.finished_at) div 1000 ms
-            from requests r left join models m on m.id=r.model_id order by r.id desc limit 6
-            """));
+            from requests r left join models m on m.id=r.model_id where not
+            """ + mode.archiveSql(params) + " order by r.id desc limit 6", params));
         return totals;
     }
 
     // Compatibility for SDKs consuming the old list. The console uses the paginated endpoints.
     @GetMapping("/api/me/requests")
-    public List<Map<String,Object>> history() {
-        return usage.mine(AuthContext.currentUserId(), Map.of("size","50")).items();
+    public List<Map<String,Object>> history(@RequestParam(defaultValue = "false") boolean includeFixtures) {
+        return usage.mine(AuthContext.currentUserId(), includeFixtures
+                ? Map.of("size","50","scope","all") : Map.of("size","50")).items();
     }
 
     @GetMapping("/api/me/usage")
@@ -97,19 +105,19 @@ public class ConsoleController {
     }
 
     @DeleteMapping("/api/admin/users/{user}/keys/{key}")
-    @Transactional
     public void revoke(@PathVariable long user,@PathVariable long key) {
-        if(Objects.equals(AuthContext.current().keyId(),key))
-            throw BizException.conflict("CURRENT_KEY","不能停用当前登录凭证");
-        if(db.update("update api_keys set status='DISABLED' where user_id=? and id=?",user,key)!=1)
-            throw BizException.notFound("KEY_NOT_FOUND","没有这把密钥");
-        auth.forget(user);
+        keys.revoke(user, key);
     }
 
-    public record Replacement(@NotBlank @Size(max=255) String apiKey) {}
+    public record Replacement(@NotBlank @Size(max=255) String apiKey) {
+        @Override public String toString() { return "Replacement[redacted]"; }
+    }
 
     @PutMapping("/api/admin/providers/{id}/secret")
     public void rotate(@PathVariable long id,@Valid @RequestBody Replacement body) {
+        var urls = db.queryForList("select base_url from providers where id=?", String.class, id);
+        if (urls.isEmpty()) throw BizException.notFound("PROVIDER_NOT_FOUND","没有此上游");
+        mode.checkProvider(urls.getFirst(), body.apiKey());
         if(db.update("update providers set api_key=?,generation=generation+1 where id=?",secrets.seal(body.apiKey()),id)!=1)
             throw BizException.notFound("PROVIDER_NOT_FOUND","没有此上游");
     }

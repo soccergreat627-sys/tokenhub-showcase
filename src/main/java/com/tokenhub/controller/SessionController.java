@@ -16,13 +16,14 @@ public class SessionController {
     private final ConsoleSessions sessions;
     private final RateLimiter limiter;
     private final com.tokenhub.mapper.UserMapper users;
+    private final com.tokenhub.config.DemoMode mode;
 
-    public record Profile(String username,String role) {}
+    public record Profile(String username,String role,boolean localSimulation) {}
 
     @GetMapping("/api/session")
     public Profile current() {
         var me=com.tokenhub.common.AuthContext.current();
-        return new Profile(users.selectById(me.userId()).getUsername(),me.role());
+        return new Profile(users.selectById(me.userId()).getUsername(),me.role(),mode.localOnly());
     }
 
     @DeleteMapping("/api/session")
@@ -37,11 +38,16 @@ public class SessionController {
         @Override public String toString() { return "Password[redacted]"; }
     }
 
+    public record LoginResult(String token,String role,String username,boolean localSimulation) {
+        @Override public String toString() { return "LoginResult[role=" + role + "]"; }
+    }
+
     @PostMapping("/api/session")
-    public ConsoleSessions.Session login(@RequestBody @Valid Login body, HttpServletRequest http) {
+    public LoginResult login(@RequestBody @Valid Login body, HttpServletRequest http) {
         var decision = limiter.login(http.getRemoteAddr());
         if (!decision.allowed()) throw RateLimitedException.login(decision.waitMillis());
-        return sessions.login(body.username(),body.password());
+        var session = sessions.login(body.username(),body.password());
+        return new LoginResult(session.token(), session.role(), session.username(), mode.localOnly());
     }
 
     @PutMapping("/api/admin/users/{id}/password")

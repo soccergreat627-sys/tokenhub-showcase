@@ -40,7 +40,7 @@ async function memberReceipt(rid){
   if(isStopping(r))notes.push('停止中。'+tailNotice);
   if(isStopping(r))notes.push(stopRule);
   if(paid&&!legacy&&stopNotes(r))notes.push(stopNotes(r));
-  if(r.testRun)notes.push('早期测试记录，已保留原始账单。');
+  if(r.testRun)notes.push('归档记录记录，已保留原始账单。');
   if(legacy)notes.push('该单按当时的估算规则结算。当前版本对上游异常中断和超时免收，旧单未被重新计费。');
   else if(r.state==='FAILED'&&r.charged==null)notes.push('已释放本单预留，没有扣款流水。');
   else if(paid)notes.push('实收以本单扣款流水为准，最多扣除本单预留金额。');
@@ -56,7 +56,7 @@ async function memberReceipt(rid){
 
 function downloadUsage(rows,admin){
   const header=['请求号',...(admin?['成员']:[]),'创建时间 UTC','模型','密钥名称','调用方式','来源','调用结果','计费状态','结束原因','用量来源','计费输入','计费输出','仅总量（未拆分）','核账截止 UTC','预留','实际扣款','总耗时 ms'];
-  const body=rows.map(r=>[r.rid,...(admin?[r.username]:[]),r.created,r.model,r.keyName,r.stream?'流式':'非流式',r.testRun?'早期测试':'日常调用',
+  const body=rows.map(r=>[r.rid,...(admin?[r.username]:[]),r.created,r.model,r.keyName,r.stream?'流式':'非流式',r.testRun?'归档记录':'日常调用',
     resultName(r),billingName(r),REASONS[r.reason??r.stateReason]??r.reason??r.stateReason,usageUnit(r),r.inputTokens,r.outputTokens,r.totalOnlyTokens,r.settleBy,money(r.holdAmount),usageCharge(r),r.ms]);
   // Keep untrusted names as text even when a spreadsheet interprets a quoted cell as a formula.
   const cell=value=>{
@@ -82,7 +82,7 @@ async function usageScreen(el,admin){
     <section class="card usage-card">
       <form id="usageFilters" class="usage-filters">
         <input id="filter" name="q" class="input" type="search" maxlength="128" aria-label="搜索调用" placeholder="单号、模型、密钥名称或状态">
-        <select class="select" name="scope" aria-label="记录来源"><option value="all">全部记录</option><option value="normal">日常调用</option><option value="archive">早期测试</option></select>
+        <select class="select" name="scope" aria-label="记录来源"><option value="all">全部记录</option><option value="normal" selected>日常调用</option><option value="archive">归档记录</option></select>
         <select class="select" name="billing" aria-label="计费状态"><option value="">全部计费状态</option><option>已结算</option><option>未扣款</option><option>待结算</option><option>待核账</option><option>需核对</option></select>
         <select class="select" name="source" aria-label="用量来源"><option value="">全部用量来源</option><option value="REPORTED">上游报告</option><option value="ESTIMATED">估算（含仅总量）</option></select>
         <button type="button" class="btn" id="advanced" aria-expanded="false" aria-controls="usageMore">更多筛选</button>
@@ -118,7 +118,7 @@ async function usageScreen(el,admin){
     return q;
   }
   function row(r){
-    const badge=r.testRun?'<span class="tag">早期测试</span>':'';
+    const badge=r.testRun?'<span class="tag">归档记录</span>':'';
     const cells=[esc(usageTime(r.created))+'<small>'+esc(r.stream?'流式':'非流式')+(r.ms==null?'':' · '+duration(r.ms))+'</small>',
       '<b>'+esc(r.model)+'</b> '+badge+'<small class="mono" title="'+esc(r.rid)+'">'+esc(r.rid)+'</small>',
       resultTag(r),billingName(r)+(awaitingUsage(r)&&settleTime(r)?'<small>截止 '+esc(settleTime(r))+'</small>':''),
@@ -130,12 +130,12 @@ async function usageScreen(el,admin){
     return '<tr>'+cells.map((c,i)=>'<td data-label="'+labels[i]+'">'+c+'</td>').join('')+'</tr>';
   }
   function display(s){
-    stats.innerHTML=[['调用次数',s.total,'早期测试 '+s.archived+' 次'],['累计实收',money(s.charged),'已结算 '+s.settled+' 笔'],
+    stats.innerHTML=[['调用次数',s.total,s.archived?'含归档记录 '+s.archived+' 次':'当前筛选范围'],['累计实收',money(s.charged),'已结算 '+s.settled+' 笔'],
         ['计费 Token',Number(s.inputTokens)+Number(s.outputTokens)+Number(s.totalOnlyTokens||0),'输入 '+s.inputTokens+' · 输出 '+s.outputTokens+(Number(s.totalOnlyTokens)?' · 未拆分 '+s.totalOnlyTokens:'')],
         ['未扣款',s.free,'待结算 '+s.pending+(Number(s.awaitingUsage)?'（含待核账 '+s.awaitingUsage+'）':'')+' · 估算 '+s.estimated]]
       .map(([label,note,sub])=>`<div class="stat"><span class="stat-title">${label}</span><strong class="stat-value">${note}</strong><small class="stat-foot">${sub}</small></div>`).join('');
     notice.hidden=!s.archived;
-    notice.textContent='包含 '+s.archived+' 笔标记为早期测试的记录，保留当时的扣款规则。选择「日常调用」可隐藏这些记录。';
+    notice.textContent='包含 '+s.archived+' 笔标记为归档记录的记录，保留当时的扣款规则。选择「日常调用」可隐藏这些记录。';
   }
   const blank=msg=>'<tr><td class="empty" colspan="'+labels.length+'">'+msg+'</td></tr>';
   async function load(append=false){

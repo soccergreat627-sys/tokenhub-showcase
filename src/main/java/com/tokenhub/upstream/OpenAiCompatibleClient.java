@@ -167,7 +167,8 @@ public class OpenAiCompatibleClient {
                     .header("X-Request-Id", requestId)
                     .header("X-TokenHub-Attempt", attemptId)
                     .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload), StandardCharsets.UTF_8));
-            if (provider.getApiKey() != null && !provider.getApiKey().isBlank()) {
+            if (!com.tokenhub.config.DemoMode.simulated(provider.getBaseUrl())
+                    && provider.getApiKey() != null && !provider.getApiKey().isBlank()) {
                 builder.header("Authorization", "Bearer " + secrets.open(provider.getApiKey()));
             }
             return builder.build();

@@ -20,9 +20,9 @@ def check():
         admin=login('admin','ADMIN_INITIAL_PASSWORD')
         def ops(path,body=None):
             return query(PEER,'/api/admin/'+path,admin,body)
-        model,=[m for m in ops('models') if m['name']=='demo-deferred']
+        model,=[m for m in ops('models?includeFixtures=true') if m['name']=='demo-deferred']
         route,=model['routes']
-        provider,=[p for p in ops('providers') if p['id']==route['providerId']]
+        provider,=[p for p in ops('providers?includeFixtures=true') if p['id']==route['providerId']]
         assert provider['baseUrl']=='http://localhost:19001/v1' and route['upstreamModel']=='mock-small'
         assert provider['inputMeter']=='CONSERVATIVE'
         key=(config/'runtime/test.key').read_text('ascii').strip()

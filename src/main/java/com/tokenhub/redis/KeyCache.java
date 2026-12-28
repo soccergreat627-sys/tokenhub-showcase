@@ -36,7 +36,7 @@ public class KeyCache {
             return null;
         }
         String[] parts = v.split(":", -1);
-        if (parts.length != 3 || !("ADMIN".equals(parts[1]) || "MEMBER".equals(parts[1]))) return null;
+        if (parts.length != 3 || !"MEMBER".equals(parts[1])) return null;
         try {
             long user = Long.parseLong(parts[0]);
             long key = Long.parseLong(parts[2]);

@@ -2,9 +2,12 @@ package com.tokenhub.service;
 
 import com.tokenhub.entity.ApiKey;
 import com.tokenhub.entity.User;
+import com.tokenhub.common.BizException;
+import com.tokenhub.support.Races;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,6 +20,34 @@ class ApiKeyServiceTest {
     @Autowired ApiKeyService apiKeyService;
     @Autowired org.springframework.jdbc.core.JdbcTemplate db;
     @Autowired ApiKeyAuthService auth;
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentIssuanceRespectsActiveLimitAndRevokeFreesOneSlot() throws Exception {
+        long owner = userService.create("limit_" + System.nanoTime(), "MEMBER").getId();
+        for (int i = 1; i < ApiKeyService.MAX_ACTIVE_KEYS; i++) {
+            apiKeyService.create(owner, "existing-" + i);
+        }
+        int issued = Races.run(6, i -> {
+            try {
+                apiKeyService.create(owner, "concurrent-" + i);
+                return true;
+            } catch (BizException ex) {
+                assertThat(ex.getCode()).isEqualTo("KEY_LIMIT_REACHED");
+                return false;
+            }
+        });
+        assertThat(issued).isOne();
+        var active = apiKeyService.activeForUser(owner);
+        assertThat(active).hasSize(ApiKeyService.MAX_ACTIVE_KEYS);
+        apiKeyService.revoke(owner, active.getFirst().getId());
+        var replacement = apiKeyService.create(owner, "replacement");
+        assertThat(auth.authenticate(replacement.plaintext())).isNotNull();
+        apiKeyService.revoke(owner, replacement.entity().getId());
+        assertThat(auth.authenticate(replacement.plaintext())).isNull();
+        assertThat(auth.forQuote(replacement.plaintext())).isNull();
+        assertThat(apiKeyService.activeForUser(owner)).hasSize(ApiKeyService.MAX_ACTIVE_KEYS - 1);
+    }
 
     @Test
     void offsetIsNormalizedAndExpiryAppliesAcrossConsoleAndSdk() {

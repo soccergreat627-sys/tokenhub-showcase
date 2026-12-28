@@ -183,23 +183,6 @@ function bindOperations(el) {
   };
 }
 
-const menuIcons=[
-  "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
-  "M14 9a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21v-1a7 5 0 0 1 14 0v1M19 8v6m-3-3h6",
-  "M12 2 2 7l10 5 10-5z M2 12l10 5 10-5 M2 17l10 5 10-5",
-  "M5 3h14v18H5zM9 8h6M9 12h6M9 16h3",
-  "M2 12h5l3-9 4 18 3-9h5",
-  "M4 5h16v16H4z M4 10h16 M9 3v4m6-4v4",
-  "M3 3l18 9-18 9 4-9z M7 12h14",
-  "M3 12a9 9 0 1 0 3-6L3 9m0-5v5h5m4-2v6l4 2",
-  "M20 6H4v15h16zM20 11h-6v5h6M4 6l14-4v4",
-  "M3 8h18v4H3zM5 12v9h14v-9M12 21V8C1 8 8-4 12 8c4-12 11 0 0 0",
-  "M14 14a6 6 0 1 0-4-4l-7 7v4h4v-3h3z M16 8h.1",
-  "M13 3h7v18h-7M3 12h12m-5-5 5 5-5 5"
-];
-document.querySelectorAll('.menu-item').forEach((link,i)=>{
-  link.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+menuIcons[i]+'"/></svg>');
-});
 const shell=$('.layout'),checking=$('#checking');
 let validating=false;
 async function verifyAccount() {

@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -42,6 +43,18 @@ class ModelAvailabilityTest {
     private ResultActions change(String session, String path, String status) throws Exception {
         return mvc.perform(patch("/api/admin/models/" + path + "/status").header("Authorization", session)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"" + status + "\"}"));
+    }
+
+    @Test
+    void aLiveModelCannotFallBackToASimulationEvenWhenItsFirstRouteIsDisabled() {
+        String tag = Ulid.next();
+        var model = catalog.createModel("live-" + tag, 128);
+        var live = catalog.createProvider("live-" + tag, "https://supplier.invalid/v1", null);
+        var local = catalog.createProvider("local-" + tag, "http://localhost:19001/v1", null);
+        var first = catalog.addRoute(model.getId(), live.getId(), "qwen-flash", 1);
+        catalog.changeRouteStatus(model.getId(), first.getId(), "DISABLED");
+        assertThatThrownBy(() -> catalog.addRoute(model.getId(), local.getId(), "mock-small", 2))
+                .isInstanceOf(com.tokenhub.common.BizException.class);
     }
 
     @Test

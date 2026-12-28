@@ -11,6 +11,7 @@ import com.tokenhub.mapper.LedgerMapper;
 import com.tokenhub.mapper.RequestTicketMapper;
 import com.tokenhub.mapper.WalletMapper;
 import com.tokenhub.service.ApiKeyService;
+import com.tokenhub.service.ConsoleSessions;
 import com.tokenhub.service.ModelCatalogService;
 import com.tokenhub.service.ReconciliationService;
 import com.tokenhub.service.UserService;
@@ -340,6 +341,56 @@ class ChatCompletionsTest {
             mvc.perform(chat(m.key(),chatBody(okModel)).header(h,"one","two"))
                     .andExpect(status().isBadRequest());
         assertThat(ticketsOf(m.userId())).isEmpty();
+    }
+
+    @Test
+    void consoleAlwaysRequiresIdempotencyAndRetryReturnsTheOriginalReceipt(
+            @Autowired ConsoleSessions sessions) throws Exception {
+        User member = userService.create("console_" + System.nanoTime(), "MEMBER");
+        walletService.grant(member.getId(), new BigDecimal("0.01"), "seed-" + member.getId(), "seed");
+        var key = apiKeyService.create(member.getId(), "optional-for-sdk");
+        String password = com.tokenhub.common.Ulid.next();
+        sessions.setPassword(member.getId(), password);
+        String bearer = "Bearer " + sessions.login(member.getUsername(), password).token();
+        String path = "/api/me/chat/completions";
+        String body = chatBody(okModel);
+        int before = upstream.requests();
+        for (String request : List.of(body, body.replace("\"max_tokens\"", "\"stream\":true,\"max_tokens\""))) {
+            mvc.perform(post(path).header("Authorization", bearer).header("X-Console-Key-Id", key.entity().getId())
+                            .contentType(MediaType.APPLICATION_JSON).content(request))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.message").value("console requests require Idempotency-Key"));
+        }
+        mvc.perform(post(URI.create("/api/%6de/chat/completions")).header("Authorization", bearer)
+                        .header("Idempotency-Key", "   ").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        assertThat(ticketsOf(member.getId())).isEmpty();
+        assertThat(upstream.requests()).isEqualTo(before);
+
+        String idem = java.util.UUID.randomUUID().toString();
+        var call = post(path).header("Authorization", bearer).header("X-Console-Key-Id", key.entity().getId())
+                .header("Idempotency-Key", idem).contentType(MediaType.APPLICATION_JSON).content(body);
+        String original = mvc.perform(call).andExpect(status().isOk())
+                .andExpect(header().exists("X-Request-Id")).andReturn().getResponse().getHeader("X-Request-Id");
+        mvc.perform(call).andExpect(status().isConflict())
+                .andExpect(header().string("X-Request-Id", original))
+                .andExpect(jsonPath("$.error.request_id").value(original));
+        assertThat(upstream.requests()).isEqualTo(before + 1);
+        assertThat(ticketsOf(member.getId())).singleElement()
+                .satisfies(t -> assertThat(t.getIdempotencyKey()).isEqualTo(idem));
+        assertThat(walletMapper.selectById(member.getId()).getBalance())
+                .isEqualByComparingTo(new BigDecimal("0.01").subtract(new BigDecimal(EXPECTED_CHARGE)));
+    }
+
+    @Test
+    void sdkStillHonoursTheIndividualKeyPolicy() throws Exception {
+        Member m = memberWithBalance("0.01");
+        String required = apiKeyService.create(m.userId(), "strict", null, true).plaintext();
+        mvc.perform(chat(required, chatBody(okModel))).andExpect(status().isBadRequest());
+        mvc.perform(chat(required, chatBody(okModel)).header("Idempotency-Key", "strict-1"))
+                .andExpect(status().isOk());
+        mvc.perform(chat(m.key(), chatBody(okModel))).andExpect(status().isOk());
+        assertThat(ticketsOf(m.userId())).hasSize(2);
     }
 
     @Test

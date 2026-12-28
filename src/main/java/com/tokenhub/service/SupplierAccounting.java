@@ -22,6 +22,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class SupplierAccounting {
     private final JdbcTemplate db;
+    private final com.tokenhub.config.DemoMode demo;
 
     // Reject decimals before Jackson can truncate them, including -0.5 becoming zero.
     public static final class TokenCount extends ValueDeserializer<Integer> {
@@ -139,7 +140,7 @@ public class SupplierAccounting {
         with recent as (
             select r.request_id,r.state,r.state_reason,r.user_id,r.created_at,r.model_id
             from requests r where r.created_at>=now(3)-interval 24 hour and r.state in ('SUCCEEDED','FAILED')
-              and (? is null or r.user_id=?)
+              and (:owner is null or r.user_id=:owner) and not %s
         ), attempts as (
             select a.request_id, count(*) calls,
                    sum(coalesce(s.amount,z.total_paid,a.cost,0)) knownCost,
@@ -166,7 +167,11 @@ public class SupplierAccounting {
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     public Map<String,Object> margins(Long user) {
-        var summary = db.queryForMap(BASE + """
+        var query = new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db);
+        Map<String,Object> params = new HashMap<>();
+        params.put("owner",user);
+        String base = BASE.formatted(demo.archiveSql(params));
+        var summary = query.queryForMap(base + """
             select count(*) orders, coalesce(sum(pending),0) pending,
                    coalesce(sum(missing),0) missingAttempts,
                    coalesce(sum(not pending and revenue<knownCost),0) losses,
@@ -174,14 +179,14 @@ public class SupplierAccounting {
                    cast(coalesce(sum(knownCost),0) as char) knownCost,
                    cast(coalesce(sum(if(pending,0,revenue-knownCost)),0) as char) comparableMargin
             from orders
-            """, user,user);
-        summary.put("items", db.queryForList(BASE + """
+            """, params);
+        summary.put("items", query.queryForList(base + """
             select o.rid,m.name model,o.reason,o.calls,o.missing,o.invoices,o.quotes,o.reports,
                    cast(o.revenue as char) revenue,cast(o.knownCost as char) knownCost,
                    if(o.pending,null,cast(o.revenue-o.knownCost as char)) margin
               from orders o left join models m on o.model_id=m.id
              order by o.created desc,o.rid desc limit 50
-            """,user,user));
+            """,params));
         return summary;
     }
 }

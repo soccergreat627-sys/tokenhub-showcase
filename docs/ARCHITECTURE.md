@@ -73,3 +73,10 @@ TokenHub 采用模块化单体设计。每个 Spring Boot 实例都能处理成�
 | 发放与支付沙箱 | pack_sales、pack_orders、payment_orders、payment_events |
 
 对照 [前端实现](../src/main/resources/static/console)、[模拟上游](../mock-upstream/src/main/java/com/tokenhub/mock)、[测试目录](../src/test/java/com/tokenhub) 和 [Maven 依赖](../pom.xml) 可继续追踪各模块。配套使用 HikariCP、Lettuce、Actuator、Micrometer、springdoc、JUnit Jupiter、MockMvc、Mockito 和 Awaitility。
+
+## 控制台阅读入口
+
+- [角色路由](../src/main/resources/static/console/shell.js) 与 [鉴权拦截器](../src/main/java/com/tokenhub/interceptor/ApiKeyAuthInterceptor.java) 分别处理导航和服务端授权。
+- [密钥管理](../src/main/resources/static/console/keys.js) 调用 [成员接口](../src/main/java/com/tokenhub/controller/MeController.java)。签发时在 [密钥服务](../src/main/java/com/tokenhub/service/ApiKeyService.java) 内锁定成员记录，串行核对有效密钥数量。
+- [调用台](../src/main/resources/static/console/studio.js) 每次发送生成新的请求防重标识。[流读取器](../src/main/resources/static/console/streams.js) 断线后按游标读取，不重发原始消息。
+- [API 指南](../src/main/resources/static/console/guide.js) 依据当前网关地址生成示例。[渠道页](../src/main/resources/static/console/catalog.js) 按环境区分本地体验和真实接入。

@@ -14,15 +14,27 @@ const consoleSession = (() => {
     document.body.hidden=true;
     location.replace('login.html'+(expired?'?expired=1':''));
   };
+  // Retry only read-only lookups. Chat submissions and mutations cannot be replayed here.
+  // SSE delivery already has its own cursor and backoff.
+  async function read(path,headers){
+    const identity=token();
+    for(const delay of [0,320,850]){
+      if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+      if(leaving||identity!==token())throw new Error('登录状态已变更');
+      const response=await fetch(path,{method:'GET',headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+      if(response.status!==503||delay===850)return response;
+      await response.body?.cancel().catch(()=>{});
+    }
+  }
   async function request(method,body) {
     const headers=body?{'Content-Type':'application/json'}:{Authorization:'Bearer '+token()};
-    const r=await fetch('/api/session',{method,headers,cache:'no-store',
+    const r=method==='GET'?await read('/api/session',headers):await fetch('/api/session',{method,headers,cache:'no-store',
         body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000)});
     const data=r.status===204?null:await r.json().catch(()=>null);
     if(!r.ok)throw Object.assign(new Error(data?.message||'登录服务暂时不可用，请稍后重试'),{status:r.status});
     return data;
   }
-  return {token,signOut,profile:()=>request('GET'),
+  return {token,signOut,read,profile:()=>request('GET'),
     // A reload rebuilds the answer from event zero. Never persist prompts, chunks or credentials here.
     rememberStream(owner,{rid,ref,stopping,closed}){
       sessionStorage.setItem(streamSlot,JSON.stringify({owner,rid,ref,stopping,closed}));

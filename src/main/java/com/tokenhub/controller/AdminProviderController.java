@@ -1,6 +1,7 @@
 package com.tokenhub.controller;
 
 import com.tokenhub.entity.UpstreamProvider;
+import com.tokenhub.config.DemoMode;
 import com.tokenhub.redis.ProviderCooldown;
 import com.tokenhub.service.ModelCatalogService;
 import jakarta.validation.Valid;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -29,18 +31,22 @@ public class AdminProviderController {
 
     private final ModelCatalogService catalog;
     private final ProviderCooldown cooldown;
+    private final DemoMode mode;
 
     public record CreateProviderRequest(@NotBlank @Size(max = 64) String name,
                                         @NotBlank @Size(max = 255) @Pattern(regexp="https?://[^\\s?#@]+") String baseUrl,
-                                        @Size(max = 255) String apiKey) {}
+                                        @Size(max = 255) String apiKey) {
+        @Override public String toString() { return "CreateProviderRequest[redacted]"; }
+    }
 
     public record UpdateStatusRequest(@NotBlank @Pattern(regexp = "ACTIVE|DISABLED") String status) {}
 
     /** 永远不带 apiKey。 */
-    public record ProviderResponse(Long id, String name, String baseUrl, String status, long coolingSeconds, String cancellationMode, String inputMeter, OffsetDateTime createdAt) {
+    public record ProviderResponse(Long id, String name, String baseUrl, String status, long coolingSeconds, String cancellationMode, String inputMeter, OffsetDateTime createdAt, boolean localSimulation) {
         static ProviderResponse from(UpstreamProvider p, long coolingSeconds) {
             return new ProviderResponse(p.getId(), p.getName(), p.getBaseUrl(), p.getStatus(), coolingSeconds, p.getCancellationMode(), p.getInputMeter(),
-                    p.getCreatedAt() == null ? null : p.getCreatedAt().atOffset(ZoneOffset.UTC));
+                    p.getCreatedAt() == null ? null : p.getCreatedAt().atOffset(ZoneOffset.UTC),
+                    DemoMode.simulated(p.getBaseUrl()));
         }
     }
 
@@ -66,7 +72,8 @@ public class AdminProviderController {
     }
 
     @GetMapping
-    public List<ProviderResponse> list() {
-        return catalog.listProviders().stream().map(p -> ProviderResponse.from(p, cooldown.secondsLeft(p.getId()))).toList();
+    public List<ProviderResponse> list(@RequestParam(defaultValue = "false") boolean includeFixtures) {
+        return catalog.listProviders().stream().filter(p -> includeFixtures || !mode.fixtureProvider(p.getName()))
+                .map(p -> ProviderResponse.from(p, cooldown.secondsLeft(p.getId()))).toList();
     }
 }

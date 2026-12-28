@@ -12,7 +12,6 @@ import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-os.chdir(ROOT)
 RUNTIME = ROOT / 'deploy/runtime'
 CONFIG = ROOT / 'deploy/demo.env'
 BASE = 'http://127.0.0.1:28086'
@@ -61,13 +60,76 @@ def verify_peer_session(first, peer, token):
     return dict(sharedIdentity=True,historyNodes=2,elapsedMs=round((time.monotonic()-start)*1000,2))
 
 
+# Synthetic wallet and supplier rates, in credits per million. No vendor keys or
+# public endpoints belong in the local stack, even when the shell has credentials.
+LOCAL_URL = 'http://localhost:19001/v1'
+CHANNELS = {
+    'glm-4-flashx-250414': '智谱 AI · 本机模拟',
+    'qwen-flash': '阿里云百炼 · 本机模拟',
+    'spark-x2.6': '讯飞星火 · 本机模拟',
+}
+FIXTURES = {
+    'demo-chat': ['mock-small'], 'demo-deferred': ['mock-small'], 'demo-cut': ['mock-cut'],
+    'demo-stall': ['mock-stall'], 'demo-nousage': ['mock-nousage'],
+    'demo-failover': ['mock-500', 'mock-small'], 'demo-mute': ['mock-mute', 'mock-small'],
+    'demo-slow': ['mock-slow', 'mock-small'],
+}
+
+
+def install_catalog(admin):
+    """Extend existing volumes in place. Resume interrupted setup without resetting operator changes."""
+    providers = {p['name']: p for p in admin('providers?includeFixtures=true')}
+    models = {m['name']: m for m in admin('models?includeFixtures=true')}
+    routed = {r['providerId'] for model in models.values() for r in model['routes']}
+    for name in (*CHANNELS.values(), 'sandbox-a', 'sandbox-b', 'sandbox-deferred'):
+        if name not in providers:
+            providers[name] = admin('providers', {'name': name, 'baseUrl': LOCAL_URL})
+        provider = providers[name]
+        if provider['baseUrl'] != LOCAL_URL:
+            raise RuntimeError('Cannot seed a local channel over a non-local provider: ' + name)
+        if (provider['cancellationMode'] == 'UNVERIFIED' and provider['inputMeter'] == 'CONSERVATIVE'
+                and (provider['id'] not in routed or (name.startswith('sandbox-')
+                     and not (RUNTIME / 'stream-policy.ready').exists()))):
+            meter = 'CONSERVATIVE' if name == 'sandbox-deferred' else 'MOCK_UTF8'
+            admin(f"providers/{provider['id']}/stream-policy",
+                  {'cancellationMode': 'DISCONNECT', 'inputMeter': meter}, 'PATCH')
+
+    routes = {model: [(provider, model)] for model, provider in CHANNELS.items()}
+    local_ids = {p['id'] for p in providers.values() if p['baseUrl'] == LOCAL_URL}
+    for model, targets in FIXTURES.items():
+        names = ['sandbox-deferred'] if model == 'demo-deferred' else ['sandbox-a', 'sandbox-b']
+        routes[model] = list(zip(names, targets))
+    for name, targets in routes.items():
+        model = models.get(name)
+        if model is None:
+            model = admin('models', {'name': name, 'maxOutputTokens': 1024})
+        mid = model['id']
+        current = {r['providerId']: r['upstreamModel'] for r in model['routes']}
+        expected = {providers[p]['id']: target for p, target in targets}
+        # A member-facing preset may have extra local fallbacks added by its operator.
+        # Preserve them, but never accept a substituted target or a non-local fallback.
+        extra = current.keys() - expected.keys()
+        if (any(current[pid] != expected[pid] for pid in current.keys() & expected.keys())
+                or (extra and (name in FIXTURES or not extra <= local_ids or not expected.keys() <= current.keys()))):
+            raise RuntimeError('Cannot seed over a different route for ' + name)
+        for priority, (pid, target) in enumerate(expected.items(), 1):
+            if pid not in current:
+                admin(f'models/{mid}/routes', {'providerId': pid, 'upstreamModel': target,
+                      'priority': priority * 10, 'costInputPerMillion': '0.5', 'costOutputPerMillion': '1'})
+        if not model.get('pricing'):
+            admin(f'models/{mid}/pricing', {'inputPerMillion': '1', 'outputPerMillion': '2'})
+
+
 def prepare(c):
-    token = request('/api/session', {'username': 'admin', 'password': c['ADMIN_INITIAL_PASSWORD']})['token']
+    session = request('/api/session', {'username': 'admin', 'password': c['ADMIN_INITIAL_PASSWORD']})
+    if session.get('localSimulation') is not True:
+        raise RuntimeError('Expected an isolated gateway. Rebuild without --skip-build.')
+    token = session['token']
 
     def admin(path, data=None, method=None):
         return request('/api/admin/' + path, data, token, method)
 
-    members = {u['username']: u for u in admin('users')}
+    members = {u['username']: u for u in admin('users?includeFixtures=true')}
     for name, password, filename in [('learner', 'DEMO_MEMBER_PASSWORD', 'member.key'),
                                      ('stream_tester', 'DEMO_TEST_PASSWORD', 'test.key')]:
         member = members.get(name)
@@ -81,42 +143,8 @@ def prepare(c):
         if not keyfile.exists():
             keyfile.write_text(admin(f'users/{uid}/keys', {'name': 'local-' + name})['key'], encoding='ascii')
 
-    providers = {p['name']: p for p in admin('providers')}
-    for name in ('sandbox-a', 'sandbox-b'):
-        new_provider = name not in providers
-        if new_provider:
-            providers[name] = admin('providers', {'name': name, 'baseUrl': 'http://localhost:19001/v1'})
-        provider = providers[name]
-        if (provider['baseUrl'] == 'http://localhost:19001/v1' and provider.get('inputMeter') == 'CONSERVATIVE'
-                and provider.get('cancellationMode') == 'UNVERIFIED' and (new_provider or not (RUNTIME / 'stream-policy.ready').exists())):
-            admin(f"providers/{provider['id']}/stream-policy",
-                  {'cancellationMode': 'DISCONNECT', 'inputMeter': 'MOCK_UTF8'}, 'PATCH')
+    install_catalog(admin)
     (RUNTIME / 'stream-policy.ready').touch()
-    # A dedicated local channel demonstrates delayed settlement. Existing demo channels
-    # keep their exact mock meter and never share a real vendor credential.
-    if 'sandbox-deferred' not in providers:
-        providers['sandbox-deferred'] = admin('providers', {'name':'sandbox-deferred',
-                                                            'baseUrl':'http://localhost:19001/v1'})
-    isolated = providers['sandbox-deferred']
-    if isolated['baseUrl']!='http://localhost:19001/v1':
-        raise RuntimeError('The deferred demo requires the local fixture')
-    if isolated.get('cancellationMode')=='UNVERIFIED':
-        admin(f"providers/{isolated['id']}/stream-policy",
-              {'cancellationMode':'DISCONNECT','inputMeter':'CONSERVATIVE'},'PATCH')
-    existing = {m['name']: m for m in admin('models')}
-    for name, routes in {
-        'demo-chat': ['mock-small'], 'demo-deferred': ['mock-small'], 'demo-cut': ['mock-cut'], 'demo-stall': ['mock-stall'],
-        'demo-nousage': ['mock-nousage'], 'demo-failover': ['mock-500', 'mock-small'],
-        'demo-mute': ['mock-mute', 'mock-small'], 'demo-slow': ['mock-slow', 'mock-small']
-    }.items():
-        if name in existing:
-            continue
-        mid = admin('models', {'name': name, 'maxOutputTokens': 1024})['id']
-        for n, upstream in enumerate(routes):
-            pid = isolated['id'] if name == 'demo-deferred' else providers[['sandbox-a', 'sandbox-b'][n]]['id']
-            admin(f'models/{mid}/routes', {'providerId': pid, 'upstreamModel': upstream,
-                  'priority': 10*(n+1), 'costInputPerMillion': '0.5', 'costOutputPerMillion': '1'})
-        admin(f'models/{mid}/pricing', {'inputPerMillion': '1', 'outputPerMillion': '2'})
     if not admin('packs'):
         admin('packs', {'title': '新成员体验包', 'stock': 20, 'credit': 5,
                         'delaySeconds': 0, 'durationSeconds': 604800})
@@ -144,6 +172,7 @@ def ready(proc, path):
 
 
 def main():
+    os.chdir(ROOT)
     if os.name != 'nt':
         os.umask(0o077)
     RUNTIME.mkdir(exist_ok=True)
@@ -182,6 +211,8 @@ def main():
                KAFKA_BOOTSTRAP='127.0.0.1:29094', KAFKA_TOPIC='demo.packs',
                ADMIN_INITIAL_PASSWORD=c['ADMIN_INITIAL_PASSWORD'], PROVIDER_MASTER_KEY=c['PROVIDER_MASTER_KEY'],
                SPRING_CONFIG_IMPORT='optional:file:deploy/runtime/empty.properties')
+    # Leave extra time for local Docker / WSL scheduling when several JVMs start together.
+    env['SPRING_DATA_REDIS_TIMEOUT']='1s'
     env['TOKENHUB_SETTLEMENT_WAITSECONDS']='12'  # keep the teaching loop short
     if '--capacity-db' in sys.argv:
         env['TOKENHUB_DB_POOL'] = '32'
@@ -204,11 +235,12 @@ def main():
         procs.append(launch('mock-upstream/target/mock-upstream-0.0.1-SNAPSHOT.jar','mock',
                             ['--server.port=19001','--mock.truth-file=deploy/runtime/truth.jsonl'],os.environ))
         ready(procs[0], 'http://127.0.0.1:19001/truth/count')
-        procs.append(launch('target/tokenhub-0.0.1-SNAPSHOT.jar','gateway',['--server.port=28086'],env))
+        isolated = '--tokenhub.demo.local-only=true'
+        procs.append(launch('target/tokenhub-0.0.1-SNAPSHOT.jar','gateway',['--server.port=28086', isolated],env))
         ready(procs[1], '/actuator/health')
         keyfile = prepare(c)
         if cluster:
-            procs.append(launch('target/tokenhub-0.0.1-SNAPSHOT.jar','peer',['--server.port=28088'],env))
+            procs.append(launch('target/tokenhub-0.0.1-SNAPSHOT.jar','peer',['--server.port=28088', isolated],env))
             ready(procs[2], 'http://127.0.0.1:28088/actuator/health')
             check = request('/api/session', {'username':'stream_tester','password':c['DEMO_TEST_PASSWORD']})['token']
             try:
@@ -216,7 +248,7 @@ def main():
             finally:
                 request('/api/session',token=check,method='DELETE')
             print('Peer: http://127.0.0.1:28088/console/')
-        print(BASE + '/console/   admin / learner')
+        print(BASE + '/console/   admin / learner  |  Local simulation only. No vendor calls.')
         print('Local passwords: deploy/demo.env  |  API key:', keyfile, flush=True)
         # Keep a surviving gateway available when testing a single process failure.
         while not stop.exists() and procs[0].poll() is None and any(p.poll() is None for p in procs[1:]):
