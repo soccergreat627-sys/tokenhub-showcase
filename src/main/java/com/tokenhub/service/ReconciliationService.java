@@ -25,6 +25,7 @@ public class ReconciliationService {
 
     private final ReconciliationMapper mapper;
     private final UserMapper userMapper;
+    private final UsageHistory usageHistory;
     private final com.tokenhub.payment.PaymentAudit paymentAudit;
 
     /** 一条检查的结果。rows 是对不上的行，空的就是 ok；more 是后面还有没列出来的。 */
@@ -56,13 +57,15 @@ public class ReconciliationService {
                 must("ONE_ANSWER", "每张成功的单，都有对应的调用记录", mapper.succeededWithoutOneAnswer(userId, firstId)),
                 // 四、提醒：账没错，但该有人看一眼
                 notice("STUCK", "卡住超过 15 分钟的单", mapper.stuckRequests(userId)),
-                notice("PLATFORM_PAID", "可能要平台自己垫钱的调用", mapper.callsNobodyPaidFor(userId)),
+                notice("PLATFORM_PAID", "需核实的上游成本", mapper.callsNobodyPaidFor(userId)),
                 notice("UNDER_HELD", "占少了的单", mapper.costAboveHold(userId)),
                 must("PAYMENT_LEDGER", "支付、退款事件与钱包流水逐单相符", paymentAudit.mismatches(userId)),
                 notice("REFUND_PENDING", "退款已确认，仍待支付通知或余额冲正", paymentAudit.pending(userId)));
 
         boolean ok = checks.stream().filter(c -> c.level().equals("MUST")).allMatch(Check::ok);
-        return new Report(ok, OffsetDateTime.now(ZoneOffset.UTC), mapper.totals(userId, firstId), checks);
+        Map<String, Object> totals = mapper.totals(userId, firstId);
+        totals.put("archivedRequests", usageHistory.archivedCount(userId));
+        return new Report(ok, OffsetDateTime.now(ZoneOffset.UTC), totals, checks);
     }
 
     private static Check must(String code, String title, List<Map<String, Object>> rows) {

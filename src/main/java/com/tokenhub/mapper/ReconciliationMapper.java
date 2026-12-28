@@ -182,9 +182,14 @@ public interface ReconciliationMapper {
      * 按我们自己的数收过钱的单，最后那次调用成员已经付过钱了，不算。
      */
     @Select("""
-            select p.name provider, a.state, a.error_type errorType, count(*) calls, sum(coalesce(s.amount,a.cost)) cost
+            select p.name provider, a.state, a.error_type errorType, count(*) calls,
+                   case when min(r.id) = max(r.id) then min(r.request_id) end requestId,
+                   case when min(r.user_id) = max(r.user_id) then min(u.username) end username,
+                   case when count(coalesce(s.amount,a.cost)) = count(*)
+                        then sum(coalesce(s.amount,a.cost)) end cost
               from upstream_attempts a
               join requests r on r.request_id = a.request_id
+              left join users u on u.id = r.user_id
               left join providers p on p.id = a.provider_id
               left join provider_statements s on s.attempt_id = a.attempt_id
               left join stop_settlements ss on ss.request_id = r.request_id and ss.attempt_id = a.attempt_id

@@ -388,11 +388,11 @@ const CHECKS = {
   STUCK: ['提醒', { requestId: '单号', username: '用户', state: '状态', hold: '预留金额', createdAt: '创建时间' }],
   PAYMENT_LEDGER: ['支付与冲正', {orderId:'订单号',userId:'用户',state:'状态',amount:'金额'}],
   REFUND_PENDING: ['待处理退款', {orderId:'订单号',userId:'用户',state:'状态',amount:'金额',updatedAt:'更新时间'}],
-  PLATFORM_PAID: ['提醒', { provider: '上游', state: '状态', errorType: '原因', calls: '次数', cost: '平台成本' }],
+  PLATFORM_PAID: ['上游尝试与平台成本', { provider: '上游', username: '用户', requestId: '关联单号', state: '状态', errorType: '原因', calls: '次数', cost: '平台成本' }],
   UNDER_HELD: ['提醒', { requestId: '单号', username: '用户', hold: '预留金额', actual: '实际花费' }],
 };
 const MONEY = new Set(['balance', 'ledgerTotal', 'reserved', 'openHolds', 'hold', 'amount', 'charged', 'expected', 'cost', 'actual']);
-const checkCell = (name, v) => v == null ? `<span class="muted">${name === 'cost' ? '待核实' : '没有'}</span>`
+const checkCell = (name, v) => v == null ? `<span class="muted">${name === 'cost' ? '待核实' : (name==='requestId'||name==='username') ? '多笔汇总' : '没有'}</span>`
   : name === 'requestId' ? `<button class="link mono" data-rid="${esc(v)}">…${esc(v.slice(-8))}</button>`
   : ['createdAt', 'updatedAt'].includes(name) ? when(v) : name === 'state' ? stateTag(v) : MONEY.has(name) ? money(v) : esc(v);
 const checkResult = (c) => c.level === 'MUST'
@@ -412,15 +412,18 @@ screens['/ops'] = async (el) => {
       </div>
     </div>
     <section class="card" id="ops-audit">
+      <div class="ops-scope"><div><h2>${profile.localSimulation?'本地演示库':'当前数据库'} · 全部时段</h2><p id="auditTime" class="muted"></p></div><a class="btn" id="ordersLink" hidden>查看订单明细</a></div>
       <div id="verdict" role="status" class="verdict">正在核对…</div>
       <div class="ops-counts" id="opsCounts"></div>
+      <div class="ops-breakdown" id="orderBreakdown" hidden></div>
+      <div class="ops-explain">上方统计包含所选用户的日常与归档记录。下表按规则核对账务，默认只列异常和提醒，不逐笔展示订单。${profile.localSimulation?'其他演示库和独立压测环境的订单不计入本库。':''}</div>
       <div class="toolbar"><h2 id="opsTitle">核对结果</h2>
         <label><input type="checkbox" id="showPassed"> 显示通过项</label>
       </div>
       <div class="table-wrap"><table><thead><tr><th>结果</th><th>检查项目</th><th>核对口径</th></tr></thead><tbody id="rows"></tbody></table></div>
     </section>
     <div id="ops-profit" class="ops-stack" hidden>
-      <section class="card"><div class="card-title"><h2>调用毛利</h2><span class="muted">近 24 小时 · 最近 50 笔明细</span></div>
+      <section class="card"><div class="card-title"><h2>调用毛利</h2><span class="muted">近 24 小时 · 已结束的日常调用 · 明细限最新 50 笔</span></div>
         <div id="margins" aria-live="polite"></div>
         <p class="help">每单合并所有重试成本。缺少任一笔成本时，整单暂不计入毛利。已知成本按供应商账单或用量与采购价计算，不含运维开销。</p>
       </section>
@@ -442,32 +445,47 @@ screens['/ops'] = async (el) => {
       <p class="help">扫描针对所有用户的过期订单。对于待核账的停止订单，请前往<a href="#/requests">请求记录</a>，筛选「待核账」，进入单笔详情提交逐笔凭证。</p>
     </section>
   </div>`;
+  const page=el;
   el = $('.reconcile', el);
   const verdict = $('#verdict', el), rows = $('#rows', el), btn = $('#run', el);
   const who = $('#who', el), show = $('#showPassed', el), counts = $('#opsCounts', el);
   const title = $('#opsTitle', el);
-  let checks = [], version = 0;
+  const orderLink=$('#ordersLink',el), split=$('#orderBreakdown',el), checked=$('#auditTime',el);
+  let checks = [], version = 0, lastRun = 0;
+  function orderHref(scope) {
+    const query = new URLSearchParams({scope});
+    if (who.value) query.set('username',who.selectedOptions[0].dataset.username);
+    return '#/requests?' + query;
+  }
   function draw() {
     const visible = checks.filter(c => !c.ok || show.checked);
     title.textContent = show.checked ? '全部检查项' : '异常与提醒';
     rows.innerHTML = visible.map(c => {
       const [compares, columns] = CHECKS[c.code] || ['', {}];
       const names = Object.keys(columns);
+      const hint = c.code==='PLATFORM_PAID' && !c.ok
+        ? '<small class="ops-hint">按上游、状态和原因汇总。成本待核实表示缺少完整凭证，不能据此认定亏损。点击单号查看详情。</small>' : '';
       const detail = c.ok || !c.rows?.length ? '' : `<tr class="detail"><td colspan="3"><div class="table-wrap"><table><thead><tr>${names.map(n => `<th${MONEY.has(n) ? ' class="num"' : ''}>${columns[n]}</th>`).join('')}</tr></thead>
         <tbody>${c.rows.map(row => `<tr>${names.map(n => `<td${MONEY.has(n) ? ' class="num"' : ''}>${checkCell(n, row[n])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${c.more ? '<div class="muted">仅展示前 100 条</div>' : ''}</td></tr>`;
-      return `<tr><td>${checkResult(c)}</td><td>${esc(c.title)}</td><td class="muted">${compares}</td></tr>${detail}`;
+      return `<tr><td>${checkResult(c)}</td><td>${esc(c.title)}${hint}</td><td class="muted">${compares}</td></tr>${detail}`;
     }).join('') || '<tr><td class="empty" colspan="3">暂无异常或提醒，可勾选「显示通过项」查看核对口径。</td></tr>';
   }
   show.onchange = draw;
   const run = async () => {
+    if (!page.isConnected) return;
+    lastRun=Date.now();
     const current = ++version;
+    const active=()=>current===version && page.isConnected;
+    orderLink.hidden=split.hidden=true;
+    checked.textContent='';
+    checks=[];
     const user = who.value;
     btn.disabled = who.disabled = show.disabled = true;
     rows.innerHTML = counts.innerHTML = '';
     verdict.className = 'verdict';
     verdict.textContent = '正在核对…';
-    loadMargins(el, user);
-    loadProtection(el);
+    loadMargins(el, user, active);
+    loadProtection(el, active);
     try {
       const {data:r} = await api('GET', '/api/admin/reconciliation' + (user ? '?userId=' + encodeURIComponent(user) : ''));
       if (current !== version) return;
@@ -476,6 +494,16 @@ screens['/ops'] = async (el) => {
       const wrong = checks.filter(c => rank(c) === 0).length;
       const notices = checks.filter(c => rank(c) === 1).length;
       const t = r.totals;
+      checked.textContent='最近核对 '+new Date(r.checkedAt).toLocaleString('zh-CN',{hour12:false})+' · 本地时间';
+      orderLink.href=orderHref('all');
+      orderLink.textContent='查看 '+t.requests+' 笔订单 →';
+      orderLink.hidden=false;
+      if (t.archivedRequests!=null) {
+        split.innerHTML=`<span>订单构成</span>
+          <a href="${esc(orderHref('normal'))}">日常调用 ${esc(t.requests-t.archivedRequests)} 笔</a>
+          <a href="${esc(orderHref('archive'))}">归档记录 ${esc(t.archivedRequests)} 笔</a>`;
+        split.hidden=false;
+      }
       verdict.className = 'verdict ' + (r.ok ? 'ok' : 'err');
       verdict.innerHTML = `<b>${r.ok ? '账务核对通过' : '账务核对异常'}</b>
         <span>${checks.length-wrong-notices} 项通过 · ${wrong} 项异常 · ${notices} 项提醒${t.tooOldToCheckCalls ? ` · ${esc(t.tooOldToCheckCalls)} 笔历史订单仅核对金额` : ''}</span>`;
@@ -506,10 +534,15 @@ screens['/ops'] = async (el) => {
     btn.hidden = active === 'recovery';
     btn.textContent = active === 'audit' ? '重新核对' : '刷新';
   };
-  bindOperations(el);
+  // No background scans. Verify the session before refreshing a returning tab.
+  page.refreshAudit=()=>{
+    if(!btn.disabled && !$('#ops-audit',el).hidden && Date.now()-lastRun>5000)run();
+  };
+  bindOperations(el,run);
   run();
   try {
-    const {data:users} = await api('GET', '/api/admin/users');
-    who.insertAdjacentHTML('beforeend', users.map(u => `<option value="${esc(u.id)}">${esc(u.username)}</option>`).join(''));
+    const {data:users} = await api('GET', '/api/admin/users?includeFixtures=true');
+    if (!page.isConnected) return;
+    who.insertAdjacentHTML('beforeend', users.map(u => `<option value="${esc(u.id)}" data-username="${esc(u.username)}">${esc(u.username)}${profile.localSimulation&&u.username==='stream_tester'?' · 测试':''}</option>`).join(''));
   } catch (_) { toast('暂时无法读取用户列表，当前核对所有用户', true); }
 };

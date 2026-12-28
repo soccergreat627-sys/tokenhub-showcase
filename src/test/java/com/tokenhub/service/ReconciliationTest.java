@@ -240,7 +240,7 @@ class ReconciliationTest {
         Report report = reconciliation.run(userId);
         assertThat(report.ok()).isTrue();
         assertThat(report.checks()).hasSize(12).allMatch(Check::ok);
-        assertThat(report.totals()).containsEntry("wallets", 1L).containsEntry("requests", 3L)
+        assertThat(report.totals()).containsEntry("wallets", 1L).containsEntry("requests", 3L).containsEntry("archivedRequests", 0L)
                 .containsEntry("ledgerEntries", 2L).containsEntry("upstreamCalls", 3L).containsEntry("tooOldToCheckCalls", 0L);
     }
 
@@ -500,6 +500,9 @@ class ReconciliationTest {
         assertThat(all.items()).hasSize(3);
         assertThat(all.items().getFirst()).containsEntry("testRun",true);
         assertThat(all.summary().get("archived")).isEqualTo(2L);
+        assertThat(service.archivedCount(userId)).isEqualTo(2L);
+        assertThat(service.archivedCount(null)).isEqualTo(2L);
+        assertThat(service.archivedCount(-1L)).isZero();
         var normal=service.mine(userId,java.util.Map.of("scope","normal","size","1"));
         assertThat(normal.items()).singleElement().satisfies(row->assertThat(row).containsEntry("rid",paid));
         assertThat(normal.nextCursor()).isNull();
@@ -625,6 +628,27 @@ class ReconciliationTest {
     void callsThePlatformMayHaveToPayFor() {
         jdbc.update("update upstream_attempts set state = 'UNKNOWN', error_type = 'TIMEOUT', cost = null where request_id = ?", failed);
         assertOnlyANotice("PLATFORM_PAID");
+        var row = platformCostGroup();
+        assertThat(row.get("requestId")).isEqualTo(failed);
+        assertThat(row.get("username")).isNotNull();
+        assertThat(row.get("cost")).isNull();
+    }
+
+    private java.util.Map<String, Object> platformCostGroup() {
+        var rows = reconciliation.run(userId).checks().stream()
+                .filter(c -> c.code().equals("PLATFORM_PAID")).findFirst().orElseThrow().rows();
+        assertThat(rows).hasSize(1);
+        return rows.getFirst();
+    }
+
+    @Test
+    void mixedUnknownCostsDoNotLookLikeACompleteInvoiceOrOneOrder() {
+        jdbc.update("update upstream_attempts set state='UNKNOWN',error_type='BROKEN',cost=null where request_id=?", failed);
+        jdbc.update("update upstream_attempts set state='UNKNOWN',error_type='BROKEN',cost=0.000010 where request_id=?", open);
+        var row = platformCostGroup();
+        assertThat(row.get("calls")).isEqualTo(2L);
+        assertThat(row.get("cost")).isNull();
+        assertThat(row.get("requestId")).isNull();
     }
 
     @Test

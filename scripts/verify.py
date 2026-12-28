@@ -38,7 +38,7 @@ def main():
                     payload=b'export MYSQL_PWD="$MYSQL_PASSWORD"\nexec mysql --no-defaults -h127.0.0.1 -utokenhub tokenhub_test -e "SELECT 1"\n',
                     timeout=6)
                 break
-            except subprocess.CalledProcessError:
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
                 time.sleep(1)
         else:
             raise RuntimeError('Test MySQL did not become ready')

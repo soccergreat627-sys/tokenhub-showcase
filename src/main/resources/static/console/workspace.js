@@ -67,12 +67,12 @@ screens['/packs'] = async el => {
   await load();
 };
 
-async function loadMargins(el,who) {
+async function loadMargins(el,who,active) {
   const view=$('#margins',el);
   view.textContent='正在核对收入与各次上游成本…';
   try {
     const {data:d}=await api('GET','/api/admin/margins'+(who?'?userId='+encodeURIComponent(who):''));
-    if(!view.isConnected||$('#who',el).value!==who)return;
+    if(!active()||!view.isConnected||$('#who',el).value!==who)return;
     const stats=[['用户实收',money(d.revenue),d.orders+' 笔已结束'],['已知采购成本',money(d.knownCost),d.missingAttempts+' 次尝试待核价'],
       ['可核算毛利',money(d.comparableMargin),d.losses+' 笔毛亏损'],['待核对订单',d.pending,'未计入毛利']];
     view.innerHTML=`<div class="stats">${stats.map(([k,v,f])=>`<div class="stat"><div class="stat-title">${k}</div><div class="stat-value">${esc(v)}</div><div class="stat-foot">${esc(f)}</div></div>`).join('')}</div>
@@ -89,7 +89,7 @@ async function loadMargins(el,who) {
     };
     $('#exceptions',el).onchange=draw;
     draw();
-  } catch(error){view.textContent='毛利暂不可用 · '+error.message;}
+  } catch(error){if(active())view.textContent='毛利暂不可用 · '+error.message;}
 }
 
 // Only the supplier's final per-request receipt can populate this form.
@@ -136,7 +136,7 @@ function stopUsageDialog(order,attempt) {
   });
 }
 
-function bindOperations(el) {
+function bindOperations(el,refresh) {
   const status=$('#recoverStats',el);
   const check=async run=>{
     const {data:d}=await api(run?'POST':'GET','/api/admin/recovery'+(run?'/run':''));
@@ -149,7 +149,7 @@ function bindOperations(el) {
     status.textContent='正在扫描过期订单…';
     try {
       await check(true);
-      $('#run',el).click();
+      refresh();
     } catch(error) {
       status.textContent='扫描未确认，请刷新查看最新状态。'+error.message;
       recover.disabled=false;
@@ -166,7 +166,7 @@ function bindOperations(el) {
       const {data:d}=await api('POST','/api/admin/reconciliation/provider-costs/confirm',preview);
       $('#diff',el).textContent='已登记 '+d.recorded+' 条，重复跳过 '+d.replayed+' 条。用户钱包未改变。';
       preview=null;
-      $('#run',el).click();
+      refresh();
     }catch(error){$('#diff',el).textContent='登记失败 · '+error.message;}
     finally{$('#truth',el).disabled=false;confirmCost.disabled=!preview;}
   };
@@ -196,7 +196,7 @@ function bindOperations(el) {
 
 const shell=$('.layout'),checking=$('#checking');
 let validating=false;
-async function verifyAccount() {
+async function verifyAccount(onReturn=false) {
   if(!consoleSession.token()){consoleSession.signOut(false);return;}
   if(validating)return;
   validating=true;
@@ -208,6 +208,7 @@ async function verifyAccount() {
     checking.hidden=true;
     shell.hidden=false;
     if(boot)await route();
+    else if(onReturn===true)$('#page')?.refreshAudit?.();
   }catch(e){
     if(e.status===401){consoleSession.signOut();return;}
     detachPlayground?.();
@@ -226,16 +227,16 @@ $('#logout').onclick=async()=>{
 };
 window.addEventListener('pageshow',e=>{if(e.persisted){profile=null;verifyAccount();}});
 window.addEventListener('online',()=>{if(!profile)verifyAccount();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)verifyAccount();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)verifyAccount(true);});
 setInterval(()=>{if(!document.hidden)verifyAccount();},30000);
 verifyAccount();
 
-async function loadProtection(el) {
+async function loadProtection(el,active) {
   const v=$('#protection',el);
   v.textContent='读取网关与预算…';
   try {
     const {data:d}=await api('GET','/api/admin/procurement');
-    if(!v.isConnected)return;
+    if(!active()||!v.isConnected)return;
     const stats=[['本机停止',d.localStops,'本节点接收停止请求'],['通知停止',d.notifiedStops,'跨节点 Redis 通知'],
       ['轮询停止',d.polledStops,'查库发现停止请求'],['过载拒绝',d.overloaded,'进入计费前拦截']];
     const errors=d.notificationErrors+d.sweepErrors;
@@ -250,5 +251,5 @@ async function loadProtection(el) {
       riskView+(d.days.length?'<div class="table-wrap"><table><thead><tr><th>渠道 ID</th><th>预算日</th><th>已承诺</th><th>剩余额度</th></tr></thead><tbody>'+
       d.days.map(x=>'<tr><td>'+esc(x.providerId)+'</td><td>'+esc(x.budgetDay)+'</td><td>'+esc(money(x.committed))+'</td><td>'+esc(money(x.available))+'</td></tr>').join('')+
       '</tbody></table></div>':'');
-  }catch(e){v.textContent='保护状态暂不可用，请检查管理权限与网关版本。'}
+  }catch(e){if(active())v.textContent='保护状态暂不可用，请检查管理权限与网关版本。'}
 }

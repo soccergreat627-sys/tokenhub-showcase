@@ -127,6 +127,18 @@ public class UsageHistory {
         return query(userId, filters);
     }
 
+    /** Use the same archive predicate as the detail list, inside the report snapshot. */
+    public long archivedCount(Long userId) {
+        if (!demo.localOnly() && demo.archived().isEmpty()) return 0;
+        Map<String, Object> args = new HashMap<>();
+        String sql = "select count(*) from requests r where " + demo.archiveSql(args);
+        if (userId != null) {
+            sql += " and r.user_id = :userId";
+            args.put("userId", userId);
+        }
+        return db.queryForObject(sql, args, Long.class);
+    }
+
     public Page admin(Map<String,String> filters) {
         return query(null, filters);
     }

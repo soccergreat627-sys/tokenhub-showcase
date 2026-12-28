@@ -59,7 +59,9 @@ async function route(){
   showNav(false);
   const admin=profile.role==='ADMIN',groups=navigation[profile.role];
   const allowed=groups.flatMap(([,links])=>links).concat('/docs');
-  const requested=location.hash.slice(1);
+  // Only the admin order view accepts drill-down filters. Keep role checks on the route.
+  const hash=location.hash.slice(1);
+  const requested=admin&&hash.startsWith('/requests?')?'/requests':hash;
   const path=allowed.includes(requested)?requested:allowed[0];
   if(path!==requested)history.replaceState(null,'','#'+path);
   $('#nav').innerHTML=groups.map(([group,links])=>`<div class="menu-group">${group}</div>${links.map(navItem).join('')}`).join('');

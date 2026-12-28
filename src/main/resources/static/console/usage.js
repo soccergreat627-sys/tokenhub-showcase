@@ -82,7 +82,7 @@ async function usageScreen(el,admin){
     <section class="card usage-card">
       <form id="usageFilters" class="usage-filters">
         <input id="filter" name="q" class="input" type="search" maxlength="128" aria-label="搜索调用" placeholder="单号、模型、密钥名称或状态">
-        <select class="select" name="scope" aria-label="记录来源"><option value="all">全部记录</option><option value="normal" selected>日常调用</option><option value="archive">归档记录</option></select>
+        <select class="select" name="scope" aria-label="记录来源"><option value="all" ${admin?'selected':''}>全部记录</option><option value="normal" ${admin?'':'selected'}>日常调用</option><option value="archive">归档记录</option></select>
         <select class="select" name="billing" aria-label="计费状态"><option value="">全部计费状态</option><option>已结算</option><option>未扣款</option><option>待结算</option><option>待核账</option><option>需核对</option></select>
         <select class="select" name="source" aria-label="用量来源"><option value="">全部用量来源</option><option value="REPORTED">上游报告</option><option value="ESTIMATED">估算（含仅总量）</option></select>
         <button type="button" class="btn" id="advanced" aria-expanded="false" aria-controls="usageMore">更多筛选</button>
@@ -105,6 +105,17 @@ async function usageScreen(el,admin){
   const notice=$('#historyNotice',panel), more=$('#moreBtn',panel), download=$('#exportCsv',panel);
   const count=$('#historyCount',panel), stats=$('#usageStats',panel);
   let revision=0, timer, next=null, matched=0;
+  if(admin && location.hash.startsWith('#/requests?')){
+    const params=new URLSearchParams(location.hash.slice(location.hash.indexOf('?')+1));
+    const scope=params.get('scope'), user=params.get('username');
+    if(['normal','all','archive'].includes(scope))filters.elements.scope.value=scope;
+    if(user && user.length<=128){
+      filters.elements.username.value=user;
+      $('#usageMore',panel).hidden=false;
+      $('#advanced',panel).setAttribute('aria-expanded','true');
+      $('#advanced',panel).textContent='收起筛选';
+    }
+  }
   function query(){
     const q=new URLSearchParams();
     for(const [k,v] of new FormData(filters)){
@@ -135,7 +146,7 @@ async function usageScreen(el,admin){
         ['未扣款',s.free,'待结算 '+s.pending+(Number(s.awaitingUsage)?'（含待核账 '+s.awaitingUsage+'）':'')+' · 估算 '+s.estimated]]
       .map(([label,note,sub])=>`<div class="stat"><span class="stat-title">${label}</span><strong class="stat-value">${note}</strong><small class="stat-foot">${sub}</small></div>`).join('');
     notice.hidden=!s.archived;
-    notice.textContent='包含 '+s.archived+' 笔标记为归档记录的记录，保留当时的扣款规则。选择「日常调用」可隐藏这些记录。';
+    notice.textContent='含 '+s.archived+' 笔归档记录。'+(profile.localSimulation?'测试账号与旧演示模型的调用也会归档。':'')+'选择「日常调用」可隐藏归档记录。';
   }
   const blank=msg=>'<tr><td class="empty" colspan="'+labels.length+'">'+msg+'</td></tr>';
   async function load(append=false){
@@ -172,7 +183,10 @@ async function usageScreen(el,admin){
     clearTimeout(timer);revision++;download.disabled=true;more.disabled=true;
     timer=setTimeout(()=>{if(panel.isConnected)load();},e.target.type==='search'||e.target.type==='text'?210:0);
   };
-  filters.onreset=()=>queueMicrotask(()=>load());
+  filters.onreset=()=>{
+    if(admin && location.hash.startsWith('#/requests?'))history.replaceState(null,'','#/requests');
+    queueMicrotask(()=>load());
+  };
   $('#advanced',panel).onclick=e=>{
     const area=$('#usageMore',panel);
     area.hidden=!area.hidden;e.currentTarget.setAttribute('aria-expanded',String(!area.hidden));
