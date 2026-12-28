@@ -1,0 +1,85 @@
+/* Keep request evidence alongside the one request it describes. */
+.content[data-screen=playground]{padding-inline:clamp(16px,2vw,36px);background:var(--bg)}
+.studio-tools{padding-block:17px}
+.gateway-grid{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(335px,29%,390px);gap:18px;padding-bottom:20px}
+.gateway-grid> *{min-width:0;border-radius:18px;border:1px solid var(--line);background:var(--surface);box-shadow:0 2px 5px #20345d04}
+.studio .studio-body{padding:clamp(17px,2vw,34px);width:100%;margin:0;align-items:center}
+.studio .studio-body>div{width:min(800px,100%);min-width:0}
+.studio #intro h1{font-size:clamp(24px,2.1vw,31px)}
+.studio #result{max-height:max(300px,calc(100dvh - 392px));overflow-wrap:anywhere}
+.studio.has-answer .studio-body{padding-block:18px}
+.studio #result{padding-block:4px 15px;margin-bottom:12px}
+.studio #question{margin-bottom:18px}
+.studio #rText{line-height:1.76;margin-bottom:13px}
+.studio.has-answer #msg{min-height:46px}
+.compose-tools{gap:14px;flex-wrap:wrap}
+.max-field{display:flex;gap:7px;align-items:center;font-size:13px;color:#495b78;white-space:nowrap}
+#maxTokens{width:76px;min-width:0;border:1px solid var(--border);padding:6px 4px 6px 8px;border-radius:7px;font:13px var(--mono,monospace);color:#27416a;background:#f9fbfe}
+#timing:not(:empty){order:5;width:100%}
+.studio .compose-tools #send{margin-left:auto}
+#trace{padding:19px 21px 14px;display:flex;flex-direction:column;align-self:start;width:100%}
+.trace-title,.trace-title>div,.probes>div,#tracePath li{display:flex;align-items:center;gap:8px}
+.trace-title{justify-content:space-between;margin-bottom:3px}
+.trace-title .ico{color:var(--primary);width:19px;height:19px}
+.trace-title h2{font-size:17px;margin:0;letter-spacing:.25px}
+.trace-badge{color:#556782;background:#f2f5fa;font-size:12px;border-radius:8px;padding:4px 9px;font-weight:500}
+.trace-badge.ok{color:#067458;background:#e4f8ef}
+.trace-badge.busy{color:#1354cd;background:#eaf2ff}
+.trace-badge.fail{color:#b92342;background:#fff1f3}
+#trace section{margin-top:15px;padding-top:15px;border-top:1px solid var(--line)}
+#trace h3{font-size:14px;line-height:1.5;font-weight:600;margin:0 0 11px}
+#trace small{font-size:12px;color:var(--muted);font-weight:400;margin-left:4px}
+.trace-kv{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:start;gap:10px 6px;margin:0;font-size:13px;line-height:1.45}
+.trace-kv dt,.trace-empty,#testResult{color:var(--muted)}
+.trace-kv dd{font:12px/1.6 Consolas,monospace;text-align:right;overflow-wrap:anywhere;margin:0;color:#1e385f}
+.bill dd{font-size:13px;line-height:1.45}
+#tracePaid{color:#1155cf;font-weight:600}
+#tracePath{padding:0;margin:0;list-style:none;font-size:12px}
+#tracePath li{position:relative;min-height:26px}
+#tracePath li:not(.trace-empty):before{content:"";width:7px;height:7px;border-radius:50%;background:#327bf0;box-shadow:0 0 0 3px #edf4ff}
+#tracePath li:not(:last-child):after{content:"";position:absolute;width:1px;height:14px;left:3px;top:19px;background:#cbdcfb}
+#tracePath b{font-weight:500}
+#tracePath code,#tracePath time{font:11px Consolas,monospace;color:#667896;background:none;padding:0}
+#tracePath time{margin-left:auto}
+.probes .btn{flex:1;font-size:13px;padding:6px}
+#testResult{margin:9px 0 0;font-size:12px;line-height:1.6}
+@media(min-width:1081px) and (max-width:1280px){
+  .gateway-grid{gap:14px}
+  .studio .studio-body{padding:17px}
+  .composer{padding:15px}
+  .compose-tools{gap:10px}
+  .compose-tools #send{min-width:0;padding:0 12px}
+}
+@media(max-width:1080px){
+  .gateway-grid{grid-template-columns:100%;grid-template-rows:minmax(470px,auto) auto}
+  #trace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+  .trace-title{grid-column:1/-1}
+}
+@media(max-width:680px){
+  .content[data-screen=playground]{padding-inline:12px}
+  .gateway-grid{gap:12px;grid-template-rows:auto auto}
+  .studio .studio-body{padding:25px 12px 18px;min-height:430px}
+  .studio .composer{padding:13px 10px}
+  .compose-tools{gap:10px}
+  .max-field{font-size:12px}
+  #maxTokens{width:68px}
+  .studio #timing:empty{display:none}
+  .studio #examples{gap:5px}
+  .studio .suggest{padding:7px}
+  #trace{display:flex;padding:16px}
+  #tracePath code{font-size:10px}
+}
+@media(max-width:480px){
+  .compose-tools #settings{margin-right:calc(100% - 215px)}
+  .studio #intro p{font-size:12px}
+  .studio .studio-foot{font-size:11px}
+}
+@media(max-height:820px) and (min-width:1081px){
+  .studio-tools{padding-block:12px}
+  #trace{padding:15px 18px}
+  #trace section{padding-top:10px;margin-top:10px}
+  #trace h3{margin-bottom:7px}
+  .trace-kv{row-gap:6px}
+  .studio-foot{margin-top:13px}
+  #tracePath li{min-height:23px}
+}

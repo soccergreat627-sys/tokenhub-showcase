@@ -90,7 +90,7 @@ public class StreamingAnswer {
             }
             write(response, json.writeValueAsString(piece));
             while (sent < planned) {
-                clock += PACE_MILLIS;
+                clock += sample.isEmpty() ? PACE_MILLIS : 85;
                 waitUntil(clock, request);
                 boolean theEnd = sent + 1 == completionTokens && finish.equals("stop");
                 String word = sample.isEmpty() ? (theEnd ? "（完）" : WORDS[sent % WORDS.length]) : sample.get(sent);

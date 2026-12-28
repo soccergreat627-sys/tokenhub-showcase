@@ -1,0 +1,68 @@
+.reconcile, .reconcile .ops-stack, .reconcile #margins, .reconcile #protection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.reconcile .ops-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 12px;
+}
+.reconcile .ops-nav button {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink-2);
+  background: transparent;
+  padding: 9px 15px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.reconcile .ops-nav button:hover { background: var(--surface-2); }
+.reconcile .ops-nav button[aria-pressed="true"] {
+  color: var(--primary);
+  background: var(--primary-bg);
+  font-weight: 600;
+}
+.reconcile #who { width: 180px; }
+.reconcile .verdict { padding: 16px 20px; border-radius: 10px; }
+.reconcile .verdict span { font-variant-numeric: tabular-nums; }
+.reconcile .ops-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.reconcile .ops-counts:empty { display: none; }
+.reconcile .ops-counts > div {
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+.reconcile .ops-counts strong {
+  display: block;
+  font: 600 22px/1.5 var(--mono);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.reconcile .toolbar label, .reconcile summary { cursor: pointer; }
+.reconcile .ops-import { display: block; }
+.reconcile .ops-import summary { font-weight: 600; }
+.reconcile .ops-import > :not(summary) { margin-top: 12px; }
+.reconcile .ops-import input { max-width: 100%; }
+.reconcile .table-wrap { min-width: 0; }
+.reconcile #rows > tr:not(.detail) > td:nth-child(2) { white-space: normal; min-width: 13em; }
+.reconcile .detail > td { padding: 8px 12px 16px; }
+.reconcile .detail .table-wrap { border-left: 3px solid var(--border); }
+@media (max-width: 700px) {
+  .reconcile .ops-counts, .reconcile .ops-nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; }
+  .reconcile .ops-nav button { padding-inline: 4px; }
+  .reconcile .toolbar-right { width: 100%; }
+  .reconcile #who { flex: 1; width: auto; min-width: 0; }
+}

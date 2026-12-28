@@ -32,12 +32,18 @@ async function* streamEvents(response, activity) {
 
 // Exactly one submission. A lost response (even before its headers) is followed
 // exclusively with GET. The cursor belongs to this DOM, never to a future tab.
-function streamDelivery({ticket,key,onConnect,onData,onRetry}) {
-  let cursor=0, detached=false, controller, wake, manual=false;
+function streamDelivery({ticket,key,onConnect,onData,onRetry,onCursor}) {
+  let cursor=0, detached=false, controller, wake, manual=false, simulated=false;
   function detach(){
     detached=true;
     controller?.abort();
     wake?.();
+  }
+  function simulateGap(){
+    if(!controller||detached||simulated||!ticket.rid)return false;
+    simulated=true;
+    controller.abort();
+    return true;
   }
   function reconnect(){
     if(wake)wake();
@@ -77,17 +83,18 @@ function streamDelivery({ticket,key,onConnect,onData,onRetry}) {
         const rid=res.headers.get('X-Request-Id');
         if(!/^[A-Z0-9]{26}$/.test(rid)||(ticket.rid && ticket.rid!==rid))throw Error('回复单号不匹配');
         ticket.rid=rid;
-        onConnect();
+        onConnect(res.headers,cursor);
         for await(const event of streamEvents(res,activity)){
           if(detached||key!==consoleSession.token())return;
           if(controller.signal.aborted)break;
           if(event.id<=cursor)continue;
           if(event.id!==cursor+1)throw Error('回复片段不连续');
-          if(event.data==='[DONE]')return {done:true};
+          if(event.data==='[DONE]'){onCursor?.(event.id);return {done:true};}
           const piece=JSON.parse(event.data);
-          if(piece.error)return {error:piece.error};
+          if(piece.error){onCursor?.(event.id);return {error:piece.error};}
           onData(piece);
           cursor=event.id;
+          onCursor?.(cursor);
           failures=0;
         }
       }catch(e){
@@ -103,6 +110,7 @@ function streamDelivery({ticket,key,onConnect,onData,onRetry}) {
         controller=null;
       }
       if(detached || key!==consoleSession.token())return;
+      if(simulated){simulated=false;onRetry(1);await wait(1000);continue;}
       if(manual){manual=false;continue;}
       const delay=Math.min(60,Math.max(retryAfter,Math.min(15,2**failures++)));
       onRetry(delay);
@@ -111,5 +119,5 @@ function streamDelivery({ticket,key,onConnect,onData,onRetry}) {
   }
   // A stop acknowledgement can shorten retry backoff, but must never abort
   // a connected reader. Its remaining frames are part of the saved reply.
-  return {receive,detach,reconnect,resumeIfWaiting:()=>wake?.()};
+  return {receive,detach,reconnect,simulateGap,resumeIfWaiting:()=>wake?.()};
 }

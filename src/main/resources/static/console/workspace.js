@@ -99,7 +99,7 @@ function stopUsageDialog(order,attempt) {
   openModal({
     title:'核实停止订单的逐笔用量',
     body:'<p class="note">仅填写对应供应商请求的最终明细。请勿使用分钟汇总、流式中间值或推算数据。核实后，系统会据此结算用户钱包。</p>'+
-      '<dl class="kv"><dt>成员</dt><dd>'+esc(order.username)+'</dd><dt>平台单号</dt><dd>'+esc(order.requestId)+'</dd>'+
+      '<dl class="kv"><dt>用户</dt><dd>'+esc(order.username)+'</dd><dt>平台单号</dt><dd>'+esc(order.requestId)+'</dd>'+
       '<dt>上游尝试号</dt><dd>'+esc(attempt.attemptId)+'</dd><dt>供应商模型</dt><dd>'+esc(attempt.upstreamModel)+'</dd>'+
       '<dt>本单预留上限</dt><dd>'+esc(money(order.hold))+'</dd></dl>'+
       '<label class="field">供应商响应 ID<input class="input mono" name="providerResponseId" required maxlength="128" autocomplete="off" placeholder="从供应商明细复制完整响应 ID"></label>'+
@@ -119,9 +119,9 @@ function stopUsageDialog(order,attempt) {
         error.textContent='请填写完整响应 ID 和有效用量。输出必须为正整数，输入和输出均不可超出本单上限。';
         return true;
       }
-      if(!confirm('确认已核对供应商的逐笔明细？\n成员 '+order.username+'，单号 '+order.requestId+
+      if(!confirm('确认已核对供应商的逐笔明细？\n用户 '+order.username+'，单号 '+order.requestId+
         '\n输入 '+payload.promptTokens+'，输出 '+payload.completionTokens+'，采购金额 '+payload.amount+' 元。'+
-        '\n提交后系统会按上述用量结算该成员的钱包。'))return true;
+        '\n提交后系统会按上述用量结算该用户的钱包。'))return true;
       try{
         const {data:result}=await api('POST','/api/admin/reconciliation/stop-usage',payload);
         if(!result?.accepted&&!result?.replayed)throw Error('未确认受理，请查看最新订单状态');
@@ -143,8 +143,19 @@ function bindOperations(el) {
     status.textContent=(d.enabled?'自动扫描已启用':'自动扫描已关闭')+' · 累计恢复 '+d.recovered+' 笔，释放 '+d.released+' 笔，结算 '+d.charged+' 笔（含估算 '+d.estimated+' 笔）';
     $('#recover',el).disabled=!d.enabled;
   };
-  $('#recover',el).onclick=()=>check(true).then(()=>$('#run',el).click()).catch(()=>{});
-  check(false).catch(()=>{});
+  const recover=$('#recover',el);
+  recover.onclick=async()=>{
+    recover.disabled=true;
+    status.textContent='正在扫描过期订单…';
+    try {
+      await check(true);
+      $('#run',el).click();
+    } catch(error) {
+      status.textContent='扫描未确认，请刷新查看最新状态。'+error.message;
+      recover.disabled=false;
+    }
+  };
+  check(false).catch(error=>{status.textContent='恢复状态读取失败 · '+error.message;});
   let preview=null;
   const confirmCost=$('#confirmCost',el);
   confirmCost.onclick=async()=>{
@@ -225,12 +236,12 @@ async function loadProtection(el) {
   try {
     const {data:d}=await api('GET','/api/admin/procurement');
     if(!v.isConnected)return;
-    const stats=[['同机停止',d.localStops,'本机收到停止请求'],['通知停止',d.notifiedStops,'跨节点 Redis 通知'],
-      ['轮询停止',d.polledStops,'数据库查询中断'],['过载拒绝',d.overloaded,'进入计费前拦截']];
+    const stats=[['本机停止',d.localStops,'本节点接收停止请求'],['通知停止',d.notifiedStops,'跨节点 Redis 通知'],
+      ['轮询停止',d.polledStops,'查库发现停止请求'],['过载拒绝',d.overloaded,'进入计费前拦截']];
     const errors=d.notificationErrors+d.sweepErrors;
     const risk=d.glmRisk;
     const riskView=d.enabled&&risk?'<details class="note"><summary>智谱流式风险额度 · UTC 当日</summary>'+
-      '<p>渠道上限 '+esc(money(risk.providerCap))+' · 每位成员 '+esc(money(risk.userCap))+'，同账号的所有密钥共用。主动停止后若账单待核，后续流式输出上限为 '+esc(risk.stopMaxOutput)+' Token。</p>'+
+      '<p>渠道上限 '+esc(money(risk.providerCap))+' · 每位用户 '+esc(money(risk.userCap))+'，同账号的所有密钥共用。主动停止后若账单待核，后续流式输出上限为 '+esc(risk.stopMaxOutput)+' Token。</p>'+
       '<p>在途和待核订单按预估采购上限占用，不从用户钱包额外扣款。正常结算的占用在下次准入时回收，采购总预算不返还。</p>'+
       risk.providers.map(p=>'<p>渠道 '+esc(p.providerId)+' · 占用快照 '+esc(money(p.occupied))+' / '+esc(money(p.cap))+'</p>').join('')+'</details>':'';
     const summary=d.enabled?'单次预算上限 '+money(d.perAttempt)+' · 每渠道每日上限 '+money(d.dailyPerProvider):'本机未启用采购限额';

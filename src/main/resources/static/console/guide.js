@@ -14,7 +14,7 @@
   ];
   const failures = [
     ['400 / 415', '请求格式错误', '使用 application/json。检查模型 ID、文本消息和输出上限，不传工具调用或多模态内容。'],
-    ['401 / 403', '凭据或权限异常', '确认成员密钥仍有效。续读与停止需要使用首次调用时的同一把密钥。'],
+    ['401 / 403', '凭据或权限异常', '确认用户密钥仍有效。续读与停止需要使用首次调用时的同一把密钥。'],
     ['402', '额度不足', '检查可用余额和在途预留，或调低 max_tokens。'],
     ['404 / 410', '资源不可用', '检查模型和请求号是否正确。回放在请求结束 24 小时后过期。'],
     ['409', '请求冲突', '重复提交时查找原请求号。若游标超出已保存的范围，请检查最后处理的事件 ID。'],
@@ -108,7 +108,7 @@ console.log(data.choices[0].message.content)`;
 
   function reference() {
     return `<h2>接口一览</h2>
-      <p>路径均相对于上方的基础地址。每次请求都携带 <code>Authorization: Bearer &lt;成员密钥&gt;</code>。</p>
+      <p>路径均相对于上方的基础地址。每次请求都携带 <code>Authorization: Bearer &lt;用户密钥&gt;</code>。</p>
       <dl class="guide-rows">${endpoints.map(([method, path, help]) => `<div>
         <dt><span class="guide-method ${method==='GET'?'guide-get':''}">${method}</span><code>${path}</code></dt>
         <dd>${help}</dd></div>`).join('')}</dl>
@@ -187,7 +187,7 @@ console.log(data.choices[0].message.content)`;
         ['从断点补读', '按空行分隔 SSE 事件。完整处理后再保存 <code>id</code>。断线时用原密钥和最后的事件号补读，首次从 0 开始。正常结束会收到 <code>[DONE]</code>。'],
         ['主动停止', '断开连接后仍会生成和计费。如需停止，请显式调用停止接口。<code>accepted</code> 表示是否受理，最终扣款以调用记录为准。']
       ] : [
-        ['准备成员密钥', `${member ? '创建或使用已有的成员密钥' : '由成员使用自己的 API 密钥'}，将它保存在服务端环境变量 <code>TOKENHUB_API_KEY</code> 中。请勿写入网页源码。`],
+        ['准备用户密钥', `${member ? '创建或使用已有的用户密钥' : '由用户使用自己的 API 密钥'}，将它保存在服务端环境变量 <code>TOKENHUB_API_KEY</code> 中。请勿写入网页源码。`],
         ['选择模型', `${select}切换后示例会自动更新。执行代码时将按当前模型计费。`],
         ['读取回答', '从 <code>choices[0].message.content</code> 读取正文，用量见 <code>usage</code>。请保留响应头中的 <code>X-Request-Id</code> 以便查账。']
       ];

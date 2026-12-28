@@ -36,7 +36,7 @@ const navigation={
   ADMIN:[['运营管理',['/overview','/members','/models','/campaigns']],['账务与监控',['/requests','/ops']]],
   MEMBER:[['工作空间',['/playground','/keys','/history']],['账户',['/me','/packs']]]
 };
-const titles={'/history':'我的调用','/keys':'API Key 管理','/docs':'API 文档','/campaigns':'活动管理','/packs':'限时额度包','/overview':'运营概览','/members':'成员与额度','/models':'模型与渠道','/requests':'请求记录','/ops':'对账与恢复','/playground':'调用台','/me':'我的钱包'};
+const titles={'/history':'我的调用','/keys':'API Key 管理','/docs':'API 文档','/campaigns':'活动管理','/packs':'限时额度包','/overview':'运营概览','/members':'用户与额度','/models':'模型与渠道','/requests':'请求记录','/ops':'对账与恢复','/playground':'调用台','/me':'我的钱包'};
 const navItem=p=>`<a class="menu-item" href="#${p}" data-route="${p}">${icon(p)}${titles[p]}</a>`;
 function showNav(open){
   $('.layout').classList.toggle('nav-open',open);
@@ -68,9 +68,9 @@ async function route(){
   document.querySelector('[data-route="'+path+'"]').setAttribute('aria-current','page');
   $('#identity').textContent=profile.username;
   $('#badge').textContent=profile.username[0].toUpperCase();
-  $('#access').textContent=admin?'管理员':'成员';
+  $('#access').textContent=admin?'管理员':'用户';
   $('#env').hidden=!profile.localSimulation;
-  $('#section').textContent=admin?'管理后台':'成员中心';
+  $('#section').textContent=admin?'管理后台':'开发者中心';
   $('#crumb').textContent=titles[path];
   document.title=titles[path]+' · TokenHub';
   const old=$('#page'),page=document.createElement('main');

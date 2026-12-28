@@ -55,7 +55,7 @@ async function memberReceipt(rid){
 }
 
 function downloadUsage(rows,admin){
-  const header=['请求号',...(admin?['成员']:[]),'创建时间 UTC','模型','密钥名称','调用方式','来源','调用结果','计费状态','结束原因','用量来源','计费输入','计费输出','仅总量（未拆分）','核账截止 UTC','预留','实际扣款','总耗时 ms'];
+  const header=['请求号',...(admin?['用户']:[]),'创建时间 UTC','模型','密钥名称','调用方式','来源','调用结果','计费状态','结束原因','用量来源','计费输入','计费输出','仅总量（未拆分）','核账截止 UTC','预留','实际扣款','总耗时 ms'];
   const body=rows.map(r=>[r.rid,...(admin?[r.username]:[]),r.created,r.model,r.keyName,r.stream?'流式':'非流式',r.testRun?'归档记录':'日常调用',
     resultName(r),billingName(r),REASONS[r.reason??r.stateReason]??r.reason??r.stateReason,usageUnit(r),r.inputTokens,r.outputTokens,r.totalOnlyTokens,r.settleBy,money(r.holdAmount),usageCharge(r),r.ms]);
   // Keep untrusted names as text even when a spreadsheet interprets a quoted cell as a formula.
@@ -72,7 +72,7 @@ function downloadUsage(rows,admin){
 
 async function usageScreen(el,admin){
   const endpoint=admin?'/api/admin/usage':'/api/me/usage';
-  const labels=['时间', '模型 / 单号','调用结果','计费状态','用量来源','计费输入 / 输出','实收',...(admin?['成员','上游次数']:[]),'详情'];
+  const labels=['时间', '模型 / 单号','调用结果','计费状态','用量来源','计费输入 / 输出','实收',...(admin?['用户','上游次数']:[]),'详情'];
   el.innerHTML=`<div id="usageView">
     <div class="usage-heading"><div><h2>${admin?'请求记录':'我的调用'}</h2><span class="muted">按本地时间显示，统计覆盖所有匹配记录</span>
       ${admin?'':'<p class="muted">控制台流式回复保存 24 小时。可在其他设备登录本账号，继续接收或查看已保存的回复。</p>'}</div>
@@ -90,7 +90,7 @@ async function usageScreen(el,admin){
         <div id="usageMore" hidden>
           <label>模型名<input class="input" name="model" maxlength="128" placeholder="精确匹配"></label>
           <label>密钥名称<input class="input" name="key" maxlength="64" placeholder="精确匹配"></label>
-          ${admin?'<label>成员账号<input class="input" name="username" maxlength="128" placeholder="精确匹配"></label><label>订单状态<select class="select" name="state" id="state"><option value="">全部状态</option><option>RESERVED</option><option>IN_FLIGHT</option><option>SUCCEEDED</option><option>FAILED</option></select></label>':''}
+          ${admin?'<label>用户账号<input class="input" name="username" maxlength="128" placeholder="精确匹配"></label><label>订单状态<select class="select" name="state" id="state"><option value="">全部状态</option><option>RESERVED</option><option>IN_FLIGHT</option><option>SUCCEEDED</option><option>FAILED</option></select></label>':''}
           <label>调用方式<select class="select" name="mode"><option value="">全部方式</option><option value="stream">流式</option><option value="once">非流式</option></select></label>
           <label>起始日<input class="input" type="date" name="from"></label>
           <label>结束日（含）<input class="input" type="date" name="until"></label>

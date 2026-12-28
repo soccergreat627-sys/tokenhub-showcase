@@ -146,7 +146,7 @@ def prepare(c):
     install_catalog(admin)
     (RUNTIME / 'stream-policy.ready').touch()
     if not admin('packs'):
-        admin('packs', {'title': '新成员体验包', 'stock': 20, 'credit': 5,
+        admin('packs', {'title': '新用户限量体验包', 'stock': 20, 'credit': 5,
                         'delaySeconds': 0, 'durationSeconds': 604800})
     return RUNTIME / 'member.key'
 
@@ -236,11 +236,11 @@ def main():
                             ['--server.port=19001','--mock.truth-file=deploy/runtime/truth.jsonl'],os.environ))
         ready(procs[0], 'http://127.0.0.1:19001/truth/count')
         isolated = '--tokenhub.demo.local-only=true'
-        procs.append(launch('target/tokenhub-0.0.1-SNAPSHOT.jar','gateway',['--server.port=28086', isolated],env))
+        procs.append(launch('target/tokenhub-0.0.1-SNAPSHOT.jar','gateway',['--server.port=28086', '--tokenhub.node-label=Node-A', isolated],env))
         ready(procs[1], '/actuator/health')
         keyfile = prepare(c)
         if cluster:
-            procs.append(launch('target/tokenhub-0.0.1-SNAPSHOT.jar','peer',['--server.port=28088', isolated],env))
+            procs.append(launch('target/tokenhub-0.0.1-SNAPSHOT.jar','peer',['--server.port=28088', '--tokenhub.node-label=Node-B', isolated],env))
             ready(procs[2], 'http://127.0.0.1:28088/actuator/health')
             check = request('/api/session', {'username':'stream_tester','password':c['DEMO_TEST_PASSWORD']})['token']
             try:

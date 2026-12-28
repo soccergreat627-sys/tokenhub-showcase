@@ -29,7 +29,7 @@ screens['/models']=async el=>{
           ${x.routes.map(r=>`<div class="route-detail"><span>${esc(label(providers.find(p=>p.id===r.providerId))||r.providerName)} → ${esc(r.upstreamModel)}</span>
           <span>优先级 ${r.priority}</span>${procurementLabel(p,r)}
           <span>${r.providerStatus!=='ACTIVE'?'渠道已停用':r.status!=='ACTIVE'?'路由已停用':r.supportsStreaming?'支持流式':'仅非流式'}</span>
-          ${action('route-state',x,r.status==='ACTIVE'?'停用路由':'启用路由','data-route-id="'+r.id+'"')}</div>`).join('')||'<p>添加路由后，成员可使用已定价的模型。</p>'}
+          ${action('route-state',x,r.status==='ACTIVE'?'停用路由':'启用路由','data-route-id="'+r.id+'"')}</div>`).join('')||'<p>添加路由后，用户可使用已定价的模型。</p>'}
         </details></article>`;
     }).join('')||'<p class="empty">没有匹配的模型</p>';
   }
@@ -74,7 +74,7 @@ screens['/models']=async el=>{
     vendor.onchange();
   };
   $('#newModel',el).onclick=()=>openModal({title:'新建模型',
-    body:field('调用名称','<input class="input" name="name" required maxlength="64" placeholder="例如 qwen-flash">','成员请求中的模型 ID。')+
+    body:field('调用名称','<input class="input" name="name" required maxlength="64" placeholder="例如 qwen-flash">','用户请求中的模型 ID。')+
       field('最大输出 Token 数','<input type="number" name="maxOutputTokens" class="input" min="1" value="1024" required>'),
     onSubmit:async dlg=>{
       const f=new FormData($('form',dlg));

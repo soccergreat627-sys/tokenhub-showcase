@@ -9,7 +9,7 @@ screens['/playground'] = async el => {
       <div class="tool-credit"><a href="#/me" title="查看我的钱包">${icon('/me')}<span>可用额度</span><b id="walletStats">—</b></a></div>
       <button class="btn" id="fresh" title="清空本页展示，已结算记录仍可在我的调用中查看">${icon('plus')}新调用</button>
     </div>
-    <div class="studio-body">
+    <div class="gateway-grid"><div class="studio-body">
       <div id="intro">
         <svg class="orbit" viewBox="0 0 240 108" fill="none" aria-hidden="true">
           <defs>
@@ -25,8 +25,8 @@ screens['/playground'] = async el => {
           <use href="#tier" y="42"/><use href="#tier" y="25"/><use href="#tier" y="8"/>
           <path d="m103 32 17-9 17 9-17 9Z" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
         </svg>
-        <h1>想用模型做点什么？</h1>
-        <p id="introText">选择一个模型，输入问题或试试下方示例。</p>
+        <h1>验证一次 API 调用</h1>
+        <p id="introText">选择模型并发送消息，查看请求如何转发和结算。</p>
       </div>
       <div id="result" hidden>
         <div id="question" hidden></div>
@@ -47,10 +47,11 @@ screens['/playground'] = async el => {
       <div id="composerArea">
         <div id="callNotice" class="note" role="status" hidden></div>
         <div class="composer">
-          <textarea id="msg" rows="2" spellcheck="false" aria-label="消息" placeholder="输入问题，按 Enter 发送，Shift + Enter 换行"></textarea>
+          <textarea id="msg" rows="2" spellcheck="false" aria-label="消息" placeholder="输入问题，Enter 发送，Shift + Enter 换行"></textarea>
           <div class="compose-tools">
             <label class="stream-toggle"><input id="stream" type="checkbox" role="switch" checked class="switch">流式输出</label>
-            <button id="settings" class="bare" aria-haspopup="dialog" title="配置密钥和最大输出">${icon('settings')}参数设置</button>
+            <button id="settings" class="bare" aria-haspopup="dialog" title="选择调用密钥">${icon('settings')}调用密钥</button>
+            <label class="max-field" title="max_tokens">输出上限 <input type="number" min="1" step="1" id="maxTokens" value="256" required aria-label="最大输出 Token 数"><span id="maxHint" hidden></span></label>
             <span id="timing"></span>
             <button id="send" class="btn btn-primary" disabled>发送</button>
           </div>
@@ -59,11 +60,11 @@ screens['/playground'] = async el => {
         <div class="studio-foot"><span>${profile.localSimulation?'本机模拟回复，不会调用真实厂商':'每次发送均为独立请求'}</span><span>·</span><button class="link" id="rules">计费与断线说明</button></div>
       </div>
     </div>
+    <aside id="trace" aria-label="请求追踪"></aside></div>
     <dialog class="modal" id="parameters"><form method="dialog" id="paramForm">
-      <h3>参数设置</h3><div class="modal-body">
+      <h3>选择调用密钥</h3><div class="modal-body">
         <label class="field">调用密钥<select id="callKey" class="select"></select></label>
         <a href="#/keys">管理 API Key →</a>
-        <label class="field">最大输出 Token 数<input class="input" type="number" min="1" step="1" id="maxTokens" value="256" required><small class="help" id="maxHint"></small></label>
       </div>
       <div class="modal-foot"><button class="btn" type="button" id="reloadModels">刷新配置</button><button class="btn btn-primary">完成</button></div>
     </form></dialog>
@@ -74,6 +75,7 @@ screens['/playground'] = async el => {
   const studio=$('.studio',el),msg=$('#msg',el),model=$('#model',el),stream=$('#stream',el),callKey=$('#callKey',el);
   const limit=$('#maxTokens',el),notice=$('#callNotice',el),settings=$('#parameters',el);
   let preferredStream=true,running=null,catalogueReady=false,sending=false,changedAt=-1000;
+  const trace=createTrace(el,()=>running);
   function updateActions(){
     const busy=!!running||sending;
     btn.disabled=running?running.stopping:!catalogueReady||sending||!msg.value.trim();
@@ -81,7 +83,7 @@ screens['/playground'] = async el => {
     btn.innerHTML=icon(running?'stop':'up')+text;
     btn.classList.toggle('btn-primary',!running);
     btn.classList.toggle('btn-danger',!!running);
-    for(const field of [model,$('#settings',el),$('#fresh',el)])field.disabled=busy;
+    for(const field of [model,limit,$('#settings',el),$('#fresh',el)])field.disabled=busy;
     stream.disabled=busy||!model.value||model.selectedOptions[0]?.dataset.streaming==='false';
   }
   function formatReply(){
@@ -120,7 +122,7 @@ screens['/playground'] = async el => {
     $('#modelFace',el).textContent=v?v.name+' · '+v.label:model.value||'暂无可用模型';
     $('#modelMark',el).innerHTML=emblem(v);
     const max=Number(selected?.dataset.limit)||1;
-    limit.max=max;
+    limit.max=max;limit.title='max_tokens · 最高 '+max+' Token';
     if(Number(limit.value)>max)limit.value=max;
     $('#maxHint',el).textContent='当前模型上限 '+max+'。调用前将按设置的上限预留额度。';
     stream.checked=preferredStream&&selected?.dataset.streaming==='true';
@@ -165,6 +167,7 @@ screens['/playground'] = async el => {
   $('#fresh',el).onclick=()=>{
     consoleSession.forgetStream();
     clearTimeout(timer);attempt++;
+    trace.reset();
     studio.classList.remove('has-answer');
     result.hidden=true;
     msg.value='';msg.oninput();msg.focus();timing.textContent='';
@@ -217,7 +220,7 @@ screens['/playground'] = async el => {
           const version=++walletVersion;
           const {data:d}=await api('GET','/api/me/requests/'+rid,undefined,key);
           if(!active())return;
-          drawWallet(d,version);
+          drawWallet(d,version);trace.bill(d);
           if(!savedReply.hidden){replyModel.textContent=d.model||'';$('#answerMark',el).innerHTML=emblem(findVendor(d.model));}
           pending=d.state==='RESERVED'||d.state==='IN_FLIGHT';
           checking=awaitingUsage(d);
@@ -251,7 +254,11 @@ screens['/playground'] = async el => {
           pending=!w || money(w.reserved)!=='0' || Date.now()-started<2000;
           receipt.textContent=pending?'已中断接收，正在核实网关状态':'未收到单号，请在「我的调用」核对本次扣款';
         }
-        if(!pending)return;
+        if(!pending){
+          // Stay at the receipt only when the reader was already at the end.
+          if(result.scrollHeight-result.scrollTop-result.clientHeight<96)result.scrollTop=result.scrollHeight;
+          return;
+        }
       }catch(e){
         if(!active())return;
         receipt.textContent='暂时无法查询本次结算，请稍后查看「我的调用」';
@@ -279,7 +286,7 @@ screens['/playground'] = async el => {
   detachPlayground=()=>{
     if(!running && location.hash!=='#/playground')consoleSession.forgetStream();
     clearTimeout(timer);
-    running?.delivery.detach();
+    running?.delivery.detach();trace.reset();
     settings.close();
     running=null;
     attempt++;
@@ -299,7 +306,9 @@ screens['/playground'] = async el => {
     };
     const delivery=streamDelivery({
       ticket,key,
-      onConnect(){
+      onCursor:trace.cursor,
+      onConnect(headers,after){
+        trace.connected(ticket.rid,headers,true,after);
         consoleSession.rememberStream(owner,ticket);
         rRid.textContent=ticket.rid;
         rStatus.textContent=current.finishing?'正在读取最终结果':current.stopping?'停止中 · 继续接收尾段':connected?'已重连 · 继续接收':submission?'正在接收':'正在读取已保存的回复';
@@ -319,6 +328,7 @@ screens['/playground'] = async el => {
         if(result.scrollHeight-result.scrollTop-result.clientHeight<96)result.scrollTop=result.scrollHeight;
       },
       onRetry(seconds){
+        trace.paused();
         rStatus.textContent=(current.stopping&&!current.finishing?'停止中 · ':'')+'连接中断 · '+seconds+' 秒后自动重连';
         receipt.textContent=current.finishing?'正在找回原回复，无需再次发送。':current.stopping?'重连后将'+tailNotice:'服务器可能仍在生成。正在找回原回复，无需再次发送。';
         reconnect.hidden=false;
@@ -359,7 +369,7 @@ screens['/playground'] = async el => {
     rText.classList.remove('live');
     receipt.textContent='';
     const {rejected,unavailable,error}=outcome;
-    if(rejected||unavailable)consoleSession.forgetStream();
+    if(rejected||unavailable){consoleSession.forgetStream();trace.error();}
     if(rejected){
       const rid=rejected.headers?.get('X-Request-Id');
       showWhole(start,rejected.status,rid,rejected.data);
@@ -418,6 +428,7 @@ screens['/playground'] = async el => {
           ticket.rid=data.rid;
           rRid.textContent=data.rid;
         }
+        if(data.accepted)trace.phase('STOPPING');
         ticket.stopping=!!data.accepted;
         current.finishing=!data.accepted;
         updateActions();
@@ -440,7 +451,7 @@ screens['/playground'] = async el => {
     if (sending||!catalogueReady)return;
     if (performance.now() - changedAt < 500) return;
     if(!$('#msg',el).value.trim()){toast('请先填写消息',true);$('#msg',el).focus();return;}
-    if(!limit.checkValidity()){settings.showModal();limit.reportValidity();return;}
+    if(!limit.reportValidity())return;
     const body = { model: $('#model', el).value, messages: [{ role: 'user', content: $('#msg', el).value }], max_tokens: Number($('#maxTokens', el).value) };
     if(!Number.isSafeInteger(body.max_tokens)||body.max_tokens<1||body.max_tokens>2147483647){toast('最大输出必须为正整数',true);return;}
     // One submission per user action. Reconnection reads the saved events without another POST.
@@ -453,19 +464,23 @@ screens['/playground'] = async el => {
     receipt.textContent='';
     if ($('#stream', el).checked) {
       const ref=crypto.randomUUID();
-      showStream({ref},id,{body:{...body,stream:true,stream_options:{include_usage:true}},headers:{...headers,'X-Stream-Ref':ref}});
+      const submission={body:{...body,stream:true,stream_options:{include_usage:true}},headers:{...headers,'X-Stream-Ref':ref}};
+      trace.reset(submission);trace.starting();
+      showStream({ref},id,submission);
       return;
     }
     consoleSession.forgetStream();
+    trace.reset({body,headers});trace.starting();
     sending=true;
     rStatus.textContent='等待模型回复';rEnd.hidden=true;streamRows.forEach(x=>x.hidden=true);rUsage.textContent='—';rRid.textContent='—';
     updateActions();
     const t0 = performance.now();
     try {
       const r = await api('POST', '/api/me/chat/completions', body, key, headers);
+      trace.connected(r.headers.get('X-Request-Id'),r.headers,false);
       showWhole(t0, r.status, r.headers.get('X-Request-Id'), r.data);
       trackSettlement(id,rRid.textContent,false);
-    } catch (e) { if (e.status) showWhole(t0, e.status, e.headers?.get('X-Request-Id'), e.data); else rStatus.textContent='连接中断，请在我的调用中核实结果'; loadWallet(); }
+    } catch (e) { trace.error();if (e.status) showWhole(t0, e.status, e.headers?.get('X-Request-Id'), e.data); else rStatus.textContent='连接中断，请在我的调用中核实结果'; loadWallet(); }
     finally { sending=false;changedAt=performance.now();if(btn.isConnected)updateActions(); }
   };
   const saved=consoleSession.currentStream(owner);

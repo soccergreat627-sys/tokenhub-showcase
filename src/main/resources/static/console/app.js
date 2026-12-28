@@ -18,7 +18,7 @@ const REASONS = {
   RECOVERED:'网关中断后自动恢复', OUTPUT_LIMIT:'达到输出上限', NO_USAGE_LIMIT:'达到输出上限且缺少用量',
   UPSTREAM_BROKEN: '上游连接中断', UPSTREAM_STALLED: '上游响应超时', UPSTREAM_TIMEOUT: '超过请求时限',
   UPSTREAM_BAD_RESPONSE: '上游响应格式异常', UPSTREAM_BAD_STATUS: '上游返回错误状态', UPSTREAM_UNREACHABLE: '无法连接上游',
-  GLM_STREAM_STOP_LIMIT: '有停止成本待核，请降低输出上限', GLM_STREAM_USER_RISK: '成员风险额度不足',
+  GLM_STREAM_STOP_LIMIT: '有停止成本待核，请降低输出上限', GLM_STREAM_USER_RISK: '用户风险额度不足',
   GLM_STREAM_PROVIDER_RISK: '渠道风险额度不足', GLM_STREAM_BUDGET_REQUIRED: '未启用渠道采购预算',
   STOPPING: '停止中', AWAITING_USAGE: '已停止，等待核账', CLIENT_STOP: '用户主动停止', CLIENT_GONE: '客户端断开连接', NO_USAGE: '上游未返回有效用量', NO_ROUTE: '没有可用渠道', INTERNAL_ERROR: '网关内部异常',
 };
@@ -175,13 +175,13 @@ screens['/overview'] = async el => {
     <div class="ticks"><span>24 小时前</span><span>18 小时前</span><span>12 小时前</span><span>6 小时前</span><span>现在</span></div>
     <div id="slice" aria-live="polite"></div></section>
     <section class="card shortcuts"><h2>日常操作</h2>
-    <a href="#/members">成员与额度 <span>分配额度与密钥 ↗</span></a>
+    <a href="#/members">用户与额度 <span>分配额度与密钥 ↗</span></a>
     <a href="#/models">模型与渠道 <span>路由、调价 ↗</span></a>
     <a href="#/campaigns">活动管理 <span>发布限时额度包 ↗</span></a>
     <a href="#/ops">对账与恢复 <span>${d.leased?d.leased+' 个有效租约':'查看账目'} ↗</span></a>
     </section></div>
     <section class="card"><div class="card-title"><h2>最近调用</h2><a href="#/requests">全部记录 →</a></div>
-    <div class="table-wrap"><table><thead><tr><th>单号</th><th>模型</th><th>调用结果</th><th>计费状态</th><th>来源</th><th>耗时</th></tr></thead><tbody>${d.recent.map(r=>`<tr><td><button class="link mono" data-rid="${esc(r.rid)}">…${esc(r.rid.slice(-10))}</button></td><td>${esc(r.model)} ${r.stream?'<span class="tag">流式</span>':''}</td><td>${resultTag(r)}</td><td>${billingName(r)}</td><td>${usageName(r.source)}</td><td>${r.ms==null?'—':duration(r.ms)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">暂无成员调用记录</td></tr>'}</tbody></table></div></section>`;
+    <div class="table-wrap"><table><thead><tr><th>单号</th><th>模型</th><th>调用结果</th><th>计费状态</th><th>来源</th><th>耗时</th></tr></thead><tbody>${d.recent.map(r=>`<tr><td><button class="link mono" data-rid="${esc(r.rid)}">…${esc(r.rid.slice(-10))}</button></td><td>${esc(r.model)} ${r.stream?'<span class="tag">流式</span>':''}</td><td>${resultTag(r)}</td><td>${billingName(r)}</td><td>${usageName(r.source)}</td><td>${r.ms==null?'—':duration(r.ms)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">暂无用户调用记录</td></tr>'}</tbody></table></div></section>`;
   $('#reload',el).onclick=route;
   const inspect=b=>{ $('#slice',el).textContent=b.getAttribute('aria-label'); };
   el.querySelectorAll('.bar').forEach(b=>{b.onfocus=b.onmouseover=b.onclick=()=>inspect(b);});
@@ -195,8 +195,8 @@ const costName = source => ({REPORTED:'上游用量',QUOTED_USAGE:'账单用量'
 const usageName=s=>s==='ESTIMATED'?'本地估算':s==='REPORTED'?'上游报告':'—';
 screens['/members'] = async (el) => {
   el.innerHTML = `<section class="card">
-    <div class="toolbar"><div class="toolbar-left"><h2>成员与额度</h2></div>
-      <div class="toolbar-right"><button class="btn" id="reload">刷新</button><input type="search" class="input" id="who" aria-label="搜索成员" placeholder="用户名或编号"><button class="btn btn-primary" id="create">新建成员</button></div></div>
+    <div class="toolbar"><div class="toolbar-left"><h2>用户与额度</h2></div>
+      <div class="toolbar-right"><button class="btn" id="reload">刷新</button><input type="search" class="input" id="who" aria-label="搜索用户" placeholder="用户名或编号"><button class="btn btn-primary" id="create">新建用户</button></div></div>
     <div class="table-wrap"><table><thead><tr><th>id</th><th>用户名</th><th>角色</th><th>状态</th><th class="num">余额</th><th class="num">预留</th><th class="num">可用</th><th>创建时间</th><th>操作</th></tr></thead>
     <tbody id="rows"><tr><td colspan="9" class="empty">加载中…</td></tr></tbody></table></div>
   </section>`;
@@ -215,7 +215,7 @@ screens['/members'] = async (el) => {
         const avail = u.available;
         const member = u.role==='MEMBER';
         return `<tr>
-          <td class="num">${u.id}</td><td>${esc(u.username)}</td><td><span class="tag ${u.role === 'ADMIN' ? 'blue' : ''}">${u.role==='ADMIN'?'管理员':'成员'}</span></td><td>${statusTag(u.status)}</td>
+          <td class="num">${u.id}</td><td>${esc(u.username)}</td><td><span class="tag ${u.role === 'ADMIN' ? 'blue' : ''}">${u.role==='ADMIN'?'管理员':'用户'}</span></td><td>${statusTag(u.status)}</td>
           ${[u.balance,u.reserved,avail].map(n=>'<td class="num">'+(member?money(n):'—')+'</td>').join('')}<td class="muted">${when(u.createdAt)}</td>
           <td><div class="actions">
             <button class="link" data-act="password" data-id="${u.id}" data-name="${esc(u.username)}">设置密码</button>
@@ -225,14 +225,14 @@ screens['/members'] = async (el) => {
             <button class="link" data-act="keys" data-id="${u.id}" data-name="${esc(u.username)}">密钥列表</button>`:''}
             <button class="link ${u.status === 'ACTIVE' ? 'danger' : ''}" data-act="toggle" ${u.username===profile.username?'hidden':''} data-id="${u.id}" data-status="${u.status}">${u.status === 'ACTIVE' ? '禁用' : '启用'}</button>
           </div></td></tr>`;
-      }).join('') : '<tr><td colspan="9" class="empty">暂无成员</td></tr>';
+      }).join('') : '<tr><td colspan="9" class="empty">暂无用户</td></tr>';
       filter.oninput();
     } catch (e) { rows.innerHTML = `<tr><td colspan="9" class="empty">加载失败：${esc(e.message)}</td></tr>`; }
   };
   $('#reload', el).onclick = load;
   $('#create', el).onclick = () => openModal({
     title: '新建账号',
-    body: field('用户名', '<input class="input" name="username" placeholder="3–64 位字母、数字、下划线" required>') + field('角色', '<select class="select" name="role"><option value="MEMBER">成员</option><option value="ADMIN">管理员</option></select>'),
+    body: field('用户名', '<input class="input" name="username" placeholder="3–64 位字母、数字、下划线" required>') + field('角色', '<select class="select" name="role"><option value="MEMBER">用户</option><option value="ADMIN">管理员</option></select>'),
     submitText: '创建',
     onSubmit: async (dlg) => { const f = new FormData(dlg.querySelector('form')); await api('POST', '/api/admin/users', { username: f.get('username'), role: f.get('role') }); toast('已创建'); load(); },
   });
@@ -360,7 +360,7 @@ function streamFacts(r) {
 async function requestDialog(rid) {
   let r;
   try { r = (await api('GET', `/api/admin/requests/${rid}`)).data; } catch (_) { return; }
-  const kv = [['单号', r.requestId], ['成员', r.username], ['模型', r.model], ['调用结果', resultName(r)], ['计费状态', billingName(r)], ['内部状态', r.state + (r.stateReason ? ` · ${r.stateReason} ${REASONS[r.stateReason] ?? ''}` : '')], ['预留', money(r.hold)], ['实收', money(r.charged) + (r.estimateRule==='STOP_TOTAL'?'（总量按低价）':r.usageSource === 'ESTIMATED' ? '（估算）' : '')], ['价格版本', r.pricingId], ['输入字节 / 输出上限', `${r.inputBytes ?? '-'} / ${r.maxOutputTokens ?? '-'}`], ['幂等键', r.idempotencyKey]];
+  const kv = [['单号', r.requestId], ['用户', r.username], ['模型', r.model], ['调用结果', resultName(r)], ['计费状态', billingName(r)], ['内部状态', r.state + (r.stateReason ? ` · ${r.stateReason} ${REASONS[r.stateReason] ?? ''}` : '')], ['预留', money(r.hold)], ['实收', money(r.charged) + (r.estimateRule==='STOP_TOTAL'?'（总量按低价）':r.usageSource === 'ESTIMATED' ? '（估算）' : '')], ['价格版本', r.pricingId], ['输入字节 / 输出上限', `${r.inputBytes ?? '-'} / ${r.maxOutputTokens ?? '-'}`], ['幂等键', r.idempotencyKey]];
   const list = (rows) => `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v ?? '-')}</dd>`).join('')}</dl>`;
   // This action is separate from the cost-only JSONL import. Never guess a retry.
   const attempts=r.attemptList.filter(a=>a.state==='UNKNOWN'&&a.errorType==='CLIENT_STOP');
@@ -378,72 +378,138 @@ async function requestDialog(rid) {
 }
 /** What each check compares, and which columns to show when it finds something. The server decides what is wrong; this is only labels. */
 const CHECKS = {
-  BALANCE: ['钱包 ↔ 流水', { username: '成员', balance: '余额', ledgerTotal: '流水加起来' }],
-  RESERVED: ['钱包 ↔ 请求单', { username: '成员', reserved: '占着的钱', openHolds: '没结束的单占的钱' }],
-  OVERDRAWN: ['钱包自己', { username: '成员', balance: '余额', reserved: '占着的钱' }],
-  CHARGE_PER_SUCCESS: ['请求单 → 流水', { requestId: '单号', username: '成员', hold: '占的钱', amount: '扣款流水', chargedUserId: '扣了谁' }],
-  SUCCESS_PER_CHARGE: ['流水 → 请求单', { ledgerId: '流水 id', username: '成员', amount: '金额', idemKey: '幂等键', state: '那张单的状态' }],
-  CHARGE_AMOUNT: ['流水 ↔ 用量 × 价格', { requestId: '单号', username: '成员', usageSource: '按谁的数收的', charged: '扣了', expected: '应该扣' }],
-  ONE_ANSWER: ['请求单 ↔ 调用记录', { requestId: '单号', username: '成员', usageSource: '按谁的数收的', calls: '调用次数', answered: '成功的次数' }],
-  STUCK: ['提醒', { requestId: '单号', username: '成员', state: '状态', hold: '占着的钱', createdAt: '创建时间' }],
-  PAYMENT_LEDGER: ['支付与冲正', {orderId:'订单号',userId:'成员',state:'状态',amount:'金额'}],
-  REFUND_PENDING: ['待处理退款', {orderId:'订单号',userId:'成员',state:'状态',amount:'金额',updatedAt:'更新时间'}],
-  PLATFORM_PAID: ['提醒', { provider: '上游', state: '状态', errorType: '原因', calls: '次数', cost: '我们的成本' }],
-  UNDER_HELD: ['提醒', { requestId: '单号', username: '成员', hold: '占的钱', actual: '实际花费' }],
+  BALANCE: ['钱包 ↔ 流水', { username: '用户', balance: '余额', ledgerTotal: '流水合计' }],
+  RESERVED: ['钱包 ↔ 请求单', { username: '用户', reserved: '预留金额', openHolds: '未完成订单预留' }],
+  OVERDRAWN: ['余额与预留', { username: '用户', balance: '余额', reserved: '预留金额' }],
+  CHARGE_PER_SUCCESS: ['请求单 → 流水', { requestId: '单号', username: '用户', hold: '预留金额', amount: '扣款流水', chargedUserId: '扣款用户 ID' }],
+  SUCCESS_PER_CHARGE: ['流水 → 请求单', { ledgerId: '流水 ID', username: '用户', amount: '金额', idemKey: '幂等键', state: '订单状态' }],
+  CHARGE_AMOUNT: ['流水 ↔ 用量 × 价格', { requestId: '单号', username: '用户', usageSource: '用量来源', charged: '实扣', expected: '应扣' }],
+  ONE_ANSWER: ['请求单 ↔ 调用记录', { requestId: '单号', username: '用户', usageSource: '用量来源', calls: '调用次数', answered: '成功次数' }],
+  STUCK: ['提醒', { requestId: '单号', username: '用户', state: '状态', hold: '预留金额', createdAt: '创建时间' }],
+  PAYMENT_LEDGER: ['支付与冲正', {orderId:'订单号',userId:'用户',state:'状态',amount:'金额'}],
+  REFUND_PENDING: ['待处理退款', {orderId:'订单号',userId:'用户',state:'状态',amount:'金额',updatedAt:'更新时间'}],
+  PLATFORM_PAID: ['提醒', { provider: '上游', state: '状态', errorType: '原因', calls: '次数', cost: '平台成本' }],
+  UNDER_HELD: ['提醒', { requestId: '单号', username: '用户', hold: '预留金额', actual: '实际花费' }],
 };
 const MONEY = new Set(['balance', 'ledgerTotal', 'reserved', 'openHolds', 'hold', 'amount', 'charged', 'expected', 'cost', 'actual']);
-const checkCell = (name, v) => v == null ? `<span class="muted">${name === 'cost' ? '不知道' : '没有'}</span>`
+const checkCell = (name, v) => v == null ? `<span class="muted">${name === 'cost' ? '待核实' : '没有'}</span>`
   : name === 'requestId' ? `<button class="link mono" data-rid="${esc(v)}">…${esc(v.slice(-8))}</button>`
-  : name === 'createdAt' ? when(v) : name === 'state' ? stateTag(v) : MONEY.has(name) ? money(v) : esc(v);
+  : ['createdAt', 'updatedAt'].includes(name) ? when(v) : name === 'state' ? stateTag(v) : MONEY.has(name) ? money(v) : esc(v);
 const checkResult = (c) => c.level === 'MUST'
-  ? `<span class="tag ${c.ok ? 'success' : 'error'}">${c.ok ? '对得上' : '对不上'}</span>`
-  : `<span class="tag ${c.ok ? '' : 'warning'}">${c.ok ? '没有' : '有'}</span>`;
+  ? `<span class="tag ${c.ok ? 'success' : 'error'}">${c.ok ? '通过' : '异常'}</span>`
+  : `<span class="tag ${c.ok ? '' : 'warning'}">${c.ok ? '通过' : '提醒'}</span>`;
 
 screens['/ops'] = async (el) => {
-  el.innerHTML = `<section class="card">
-    <div class="toolbar"><div class="toolbar-left"><h2>对账</h2></div>
-      <div class="toolbar-right"><select class="select" id="who" style="width:180px"><option value="">所有成员</option></select><button class="btn btn-primary" id="run">开始核对</button></div></div>
-    <div id="verdict" class="verdict">正在核对…</div>
-    <div class="table-wrap"><table><thead><tr><th style="width:90px">结果</th><th>检查项目</th><th>核对口径</th></tr></thead><tbody id="rows"></tbody></table></div>
-  </section>
-  <section class="card"><div class="card-title"><h2>停流与采购保护</h2><span class="muted">本节点自启动以来 · 渠道预算全局共享</span></div>
-    <div id="protection" aria-live="polite"></div>
-    <p class="help">预算按 UTC 日累计每次尝试的保守估值，与用户余额和实际采购账单分开核对。轮询接管不一定是故障，请结合通知错误、停流延迟与采购差额排查。</p></section>
-  <section class="card"><div class="card-title"><h2>调用毛利</h2><span class="muted">近 24 小时 · 同一成员筛选 · 最近 50 笔明细</span></div>
-    <div id="margins" aria-live="polite"></div>
-    <p class="help">每单合并所有重试成本。缺少任一笔成本时，整单暂不计入毛利。已知成本按供应商账单或用量与采购价计算，不含运维开销。</p></section>
-  <section class="card"><div class="card-title"><h2>异常订单恢复</h2><button id="recover" class="btn">扫描过期订单</button></div><p id="recoverStats"></p></section>
-  <section class="card"><div class="card-title"><h2>上游成本核对</h2></div><p class="note">需要结算待核账的停止订单时，请前往<a href="#/requests">请求记录</a>，筛选「待核账」，查看单笔详情并提交逐笔凭证。</p><p class="muted">选择 JSONL，最多 1000 条，先预览再确认。每行包含 attemptId、promptTokens、completionTokens。可提供十进制字符串 amount，否则按当时采购价计算。只登记平台成本，不改用户钱包。</p><div class="actions"><input type="file" id="truth"><button class="btn" id="confirmCost" disabled>确认登记成本</button></div><p id="diff" role="status"></p></section>`;
-  bindOperations(el);
+  const sections = {audit:'账务核对', profit:'毛利与成本', budget:'渠道预算', recovery:'订单恢复'};
+  el.innerHTML = `<div class="reconcile">
+    <div class="toolbar ops-header">
+      <div class="ops-nav" role="group" aria-label="对账与恢复">
+        ${Object.entries(sections).map(([key, label]) => `<button type="button" data-section="${key}" aria-pressed="${key==='audit'}" aria-controls="ops-${key}">${label}</button>`).join('')}
+      </div>
+      <div class="toolbar-right">
+        <select class="select" id="who" aria-label="按用户筛选"><option value="">所有用户</option></select>
+        <button class="btn btn-primary" id="run">重新核对</button>
+      </div>
+    </div>
+    <section class="card" id="ops-audit">
+      <div id="verdict" role="status" class="verdict">正在核对…</div>
+      <div class="ops-counts" id="opsCounts"></div>
+      <div class="toolbar"><h2 id="opsTitle">核对结果</h2>
+        <label><input type="checkbox" id="showPassed"> 显示通过项</label>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>结果</th><th>检查项目</th><th>核对口径</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+    <div id="ops-profit" class="ops-stack" hidden>
+      <section class="card"><div class="card-title"><h2>调用毛利</h2><span class="muted">近 24 小时 · 最近 50 笔明细</span></div>
+        <div id="margins" aria-live="polite"></div>
+        <p class="help">每单合并所有重试成本。缺少任一笔成本时，整单暂不计入毛利。已知成本按供应商账单或用量与采购价计算，不含运维开销。</p>
+      </section>
+      <details class="card ops-import"><summary>导入上游成本明细</summary>
+        <p>按上游尝试号匹配全平台订单，不受用户筛选影响。先预览再确认，只登记平台成本，不改用户钱包。</p>
+        <p class="help">请选择不超过 1 MB、1000 条记录的 JSONL。每行包含 attemptId、promptTokens、completionTokens。可提供十进制字符串 amount，否则按当时采购价计算。</p>
+        <div class="actions"><input type="file" id="truth" aria-label="选择成本明细"><button class="btn" id="confirmCost" disabled>确认登记成本</button></div>
+        <p id="diff" role="status"></p>
+      </details>
+    </div>
+    <section id="ops-budget" class="card" hidden>
+      <div class="card-title"><h2>渠道预算与停流监控</h2><span class="muted">全局渠道预算 · 本节点自启动以来的停流统计</span></div>
+      <div id="protection" aria-live="polite"></div>
+      <p class="help">预算按 UTC 日累计每次尝试的预估成本，与用户余额和实际采购账单分开核对。轮询接管时，请结合通知错误、停流延迟与采购差额排查。</p>
+    </section>
+    <section id="ops-recovery" class="card" hidden>
+      <div class="card-title"><h2>异常订单恢复</h2><button id="recover" class="btn" disabled>扫描过期订单</button></div>
+      <p id="recoverStats" role="status"></p>
+      <p class="help">扫描针对所有用户的过期订单。对于待核账的停止订单，请前往<a href="#/requests">请求记录</a>，筛选「待核账」，进入单笔详情提交逐笔凭证。</p>
+    </section>
+  </div>`;
+  el = $('.reconcile', el);
   const verdict = $('#verdict', el), rows = $('#rows', el), btn = $('#run', el);
+  const who = $('#who', el), show = $('#showPassed', el), counts = $('#opsCounts', el);
+  const title = $('#opsTitle', el);
+  let checks = [], version = 0;
+  function draw() {
+    const visible = checks.filter(c => !c.ok || show.checked);
+    title.textContent = show.checked ? '全部检查项' : '异常与提醒';
+    rows.innerHTML = visible.map(c => {
+      const [compares, columns] = CHECKS[c.code] || ['', {}];
+      const names = Object.keys(columns);
+      const detail = c.ok || !c.rows?.length ? '' : `<tr class="detail"><td colspan="3"><div class="table-wrap"><table><thead><tr>${names.map(n => `<th${MONEY.has(n) ? ' class="num"' : ''}>${columns[n]}</th>`).join('')}</tr></thead>
+        <tbody>${c.rows.map(row => `<tr>${names.map(n => `<td${MONEY.has(n) ? ' class="num"' : ''}>${checkCell(n, row[n])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${c.more ? '<div class="muted">仅展示前 100 条</div>' : ''}</td></tr>`;
+      return `<tr><td>${checkResult(c)}</td><td>${esc(c.title)}</td><td class="muted">${compares}</td></tr>${detail}`;
+    }).join('') || '<tr><td class="empty" colspan="3">暂无异常或提醒，可勾选「显示通过项」查看核对口径。</td></tr>';
+  }
+  show.onchange = draw;
   const run = async () => {
-    btn.disabled = true;
-    const who = $('#who', el).value;
-    loadMargins(el,who);
+    const current = ++version;
+    const user = who.value;
+    btn.disabled = who.disabled = show.disabled = true;
+    rows.innerHTML = counts.innerHTML = '';
+    verdict.className = 'verdict';
+    verdict.textContent = '正在核对…';
+    loadMargins(el, user);
     loadProtection(el);
     try {
-      const { data: r } = await api('GET', '/api/admin/reconciliation' + (who ? '?userId=' + who : ''));
-      const wrong = r.checks.filter(c => c.level === 'MUST' && !c.ok).length, notices = r.checks.filter(c => c.level === 'NOTICE' && !c.ok).length;
+      const {data:r} = await api('GET', '/api/admin/reconciliation' + (user ? '?userId=' + encodeURIComponent(user) : ''));
+      if (current !== version) return;
+      const rank = c => c.ok ? 2 : c.level === 'MUST' ? 0 : 1;
+      checks = r.checks.slice().sort((a,b) => rank(a)-rank(b));
+      const wrong = checks.filter(c => rank(c) === 0).length;
+      const notices = checks.filter(c => rank(c) === 1).length;
       const t = r.totals;
       verdict.className = 'verdict ' + (r.ok ? 'ok' : 'err');
-      verdict.innerHTML = `<b>${r.ok ? '账目一致' : `账目异常， ${wrong} 项未通过`}${notices ? `，另外有 ${notices} 条提醒` : ''}</b>
-        <span>已核对 ${t.wallets} 个钱包、${t.requests} 张单、${t.ledgerEntries} 条流水、${t.upstreamCalls} 次上游调用${t.tooOldToCheckCalls ? `。有 ${t.tooOldToCheckCalls} 笔历史订单仅核对金额` : ''}</span>`;
-      rows.innerHTML = r.checks.map(c => {
-        const [compares, columns] = CHECKS[c.code] || ['', {}];
-        const names = Object.keys(columns);
-        const detail = c.ok ? '' : `<tr class="detail"><td></td><td colspan="2"><table><thead><tr>${names.map(n => `<th${MONEY.has(n) ? ' class="num"' : ''}>${columns[n]}</th>`).join('')}</tr></thead>
-          <tbody>${c.rows.map(row => `<tr>${names.map(n => `<td${MONEY.has(n) ? ' class="num"' : ''}>${checkCell(n, row[n])}</td>`).join('')}</tr>`).join('')}</tbody></table>${c.more ? '<div class="muted">只列了前 100 条，后面还有</div>' : ''}</td></tr>`;
-        return `<tr><td>${checkResult(c)}</td><td>${esc(c.title)}</td><td class="muted">${compares}</td></tr>${detail}`;
-      }).join('');
-    } catch (e) { verdict.className = 'verdict err'; verdict.textContent = '核对失败：' + e.message; rows.innerHTML = ''; }
-    finally { btn.disabled = false; }
+      verdict.innerHTML = `<b>${r.ok ? '账务核对通过' : '账务核对异常'}</b>
+        <span>${checks.length-wrong-notices} 项通过 · ${wrong} 项异常 · ${notices} 项提醒${t.tooOldToCheckCalls ? ` · ${esc(t.tooOldToCheckCalls)} 笔历史订单仅核对金额` : ''}</span>`;
+      counts.innerHTML = [['钱包',t.wallets],['订单',t.requests],['账务流水',t.ledgerEntries],['上游调用',t.upstreamCalls]]
+        .map(([name, num]) => `<div>${name}<strong>${esc(num)}</strong></div>`).join('');
+      draw();
+      show.disabled = false;
+    } catch (e) {
+      if (current !== version) return;
+      verdict.className = 'verdict err';
+      verdict.textContent = '核对失败 · ' + e.message;
+    } finally {
+      if (current === version) btn.disabled = who.disabled = false;
+    }
   };
-  btn.onclick = run;
-  $('#who', el).onchange = run;
-  el.onclick = (e) => { const b = e.target.closest('button[data-rid]'); if (b) requestDialog(b.dataset.rid); };
-  try {
-    const { data: users } = await api('GET', '/api/admin/users');
-    $('#who', el).insertAdjacentHTML('beforeend', users.map(u => `<option value="${u.id}">${esc(u.username)}</option>`).join(''));
-  } catch (_) { /* the reconciliation call below shows the same error */ }
+  btn.onclick = who.onchange = run;
+  el.onclick = e => {
+    const b = e.target.closest('button[data-rid]');
+    if (b) requestDialog(b.dataset.rid);
+    const tab = e.target.closest('button[data-section]');
+    if (!tab) return;
+    const active = tab.dataset.section;
+    el.querySelectorAll('[data-section]').forEach(item => {
+      item.setAttribute('aria-pressed', String(item === tab));
+      $('#ops-' + item.dataset.section, el).hidden = item !== tab;
+    });
+    who.hidden = active === 'budget' || active === 'recovery';
+    btn.hidden = active === 'recovery';
+    btn.textContent = active === 'audit' ? '重新核对' : '刷新';
+  };
+  bindOperations(el);
   run();
+  try {
+    const {data:users} = await api('GET', '/api/admin/users');
+    who.insertAdjacentHTML('beforeend', users.map(u => `<option value="${esc(u.id)}">${esc(u.username)}</option>`).join(''));
+  } catch (_) { toast('暂时无法读取用户列表，当前核对所有用户', true); }
 };

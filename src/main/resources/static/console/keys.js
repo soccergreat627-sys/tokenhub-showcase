@@ -1,14 +1,16 @@
 'use strict';
 // The member session identifies the owner. Only the administration workflow sends a user ID.
 function newKeyDialog(userId,name,after){
+  const next=new Date(Date.now()+60000);
+  const minimum=new Date(next.getTime()-next.getTimezoneOffset()*60000).toISOString().slice(0,16);
   const endpoint=userId?'/api/admin/users/'+userId+'/keys':'/api/me/keys';
   openModal({
     title:userId?'为 '+name+' 签发密钥':'创建 API Key',
     body:`<label class="field">密钥名称<input class="input" name="name" placeholder="例如，个人项目" autocomplete="off" required maxlength="64"></label>
-      <label class="field">有效期至（本地时间）<input class="input" name="expiresAt" type="datetime-local"><small class="muted">留空表示长期有效。</small></label>
-      <details><summary>SDK 调用选项</summary>
-        <label class="policy"><input type="checkbox" name="requireIdempotency"> 要求客户端每次请求携带幂等键</label>
-        <small class="muted">用于支持重试的应用。调用台会自动生成此标识。</small></details>
+      <label class="field">有效期至（本地时间）<input class="input" name="expiresAt" type="datetime-local" min="${minimum}"><small class="muted">留空长期有效。最早可选本地时间 ${minimum.replace("T"," ")}。</small></label>
+      <details><summary>外部程序调用防重（可选）</summary>
+        <label class="policy"><input type="checkbox" name="requireIdempotency"> 拒绝未携带 Idempotency-Key 的调用</label>
+        <small class="muted">只用网页无需勾选，调用台自动生成幂等键。外部程序接入时，每次新调用用新键，同一请求重试沿用原键。重复提交会返回 409。</small></details>
       <div id="keyError" role="alert" hidden></div>`,
     submitText:userId?'签发密钥':'创建密钥',
     onSubmit:async dlg=>{
@@ -18,7 +20,7 @@ function newKeyDialog(userId,name,after){
       if(!err)return true;
       function fail(msg){err.textContent=msg;err.hidden=false;return true;}
       if(!label)return fail('请填写密钥名称。');
-      if(expires&&!(new Date(expires)>new Date()))return fail('到期时间应晚于现在。');
+      if(expires&&!(new Date(expires)>new Date()))return fail('到期时间已过，请重新选择未来的时间，或留空。');
       const close=$('#modalFoot button',dlg);
       // An accidental Escape during creation must not lose the only copy.
       const lock=e=>e.preventDefault();
@@ -61,7 +63,7 @@ screens['/keys']=async el=>{
   let keys=[],version=0;
   function draw(){
     rows.innerHTML=keys.filter(k=>!scope.value||k.status===scope.value).map(k=>`<tr>
-      <td><strong>${esc(k.name)}</strong><small class="mono">${esc(k.keyHint)}</small>${k.requireIdempotency?'<small>SDK 请求需防重标识</small>':''}</td>
+      <td><strong>${esc(k.name)}</strong><small class="mono">${esc(k.keyHint)}</small>${k.requireIdempotency?'<small>外部程序须传幂等键</small>':''}</td>
       <td>${statusTag(k.status)}</td><td>${dt(k.createdAt)}</td><td>${dt(k.lastUsedAt)}</td>
       <td>${k.expiresAt?dt(k.expiresAt):'长期有效'}</td>
       <td>${k.status==='ACTIVE'?' <button class="link danger" data-revoke="'+k.id+'">停用</button>':'—'}</td></tr>`).join('')||
